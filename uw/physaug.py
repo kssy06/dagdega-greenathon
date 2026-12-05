@@ -122,31 +122,38 @@ def degrade(img_bgr: np.ndarray, rng: np.random.Generator | None = None, strengt
 # ------------------------------------------------------------------ online use inside Ultralytics training
 _P = 0.0
 
+try:  # subclass of Ultralytics' photometric transform step (applied after mosaic, training only)
+    from ultralytics.data.augment import Albumentations as _UltralyticsAlbumentations
+
+    class UWAlbumentations(_UltralyticsAlbumentations):
+        """Same as Ultralytics' step + UW-PhysAug with probability p.
+
+        p is stored ON the object, so it travels with the dataset to the dataloader workers
+        (works with 'fork' on Linux AND 'spawn' on Windows/macOS).
+        """
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.uw_p = _P
+
+        def __call__(self, labels):
+            if self.uw_p > 0 and random.random() < self.uw_p:
+                img = labels.get("img")
+                if isinstance(img, np.ndarray) and img.ndim == 3 and img.shape[2] == 3:
+                    labels["img"] = degrade(img)
+            return super().__call__(labels)
+
+except ImportError:  # ultralytics not installed (e.g. only using degrade() for offline copies)
+    UWAlbumentations = None
+
 
 def install(p: float = 0.5):
-    """Plug UW-PhysAug into Ultralytics' training augmentation pipeline (applied after mosaic).
+    """Plug UW-PhysAug into Ultralytics' training augmentation pipeline.
 
-    Validation / test images are never touched (Ultralytics does not use this transform for val).
+    Validation / test images are never touched (Ultralytics only uses this step for training).
     """
     global _P
     _P = float(p)
-    import multiprocessing as mp
-    import sys
-
-    if sys.platform.startswith("linux"):  # dataloader workers must inherit the patch (fork, not spawn)
-        mp.set_start_method("fork", force=True)
     from ultralytics.data import augment
 
-    if getattr(augment.Albumentations, "_uw_installed", False):
-        return
-    original_call = augment.Albumentations.__call__
-
-    def __call__(self, labels):
-        if _P > 0 and random.random() < _P:
-            img = labels.get("img")
-            if isinstance(img, np.ndarray) and img.ndim == 3 and img.shape[2] == 3:
-                labels["img"] = degrade(img)
-        return original_call(self, labels)
-
-    augment.Albumentations.__call__ = __call__
-    augment.Albumentations._uw_installed = True
+    augment.Albumentations = UWAlbumentations  # v8_transforms() now builds our subclass

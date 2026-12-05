@@ -30,35 +30,95 @@ results/                         all proofs for the report (small files, commit 
 
 ## Step by step
 
-### 0. Accounts (5 min, everyone)
-- **Kaggle**: kaggle.com account, verify your phone number (needed for GPU + Internet).
-- **Roboflow**: free account → Settings → API key. Open the dataset page and check it can be exported.
-- **GitHub token** (repo owner): GitHub → Settings → Developer settings → Fine-grained token → this repo, *Contents: read*.
+### 0. Who does what (team of 2)
+| Person A — laptop (RTX 4060) | Person B — Kaggle + iPhone |
+|---|---|
+| Laptop setup, then data steps 1-3 | Kaggle + Roboflow + Ultralytics Platform accounts |
+| Level 0 (baseline) → **first submission** | Installs the **Ultralytics YOLO** app on the iPhone 15 |
+| Level 1 (all ablation runs, same GPU = fair) overnight | Bonus runs on Kaggle (other YOLO families) |
+| Final predictions + exports | iPhone import (QR), live test, measurements, report |
 
-### 1. Kaggle (the training)
-1. Kaggle → *Create* → *Notebook* → *File* → *Import notebook* → upload `kaggle_runner.ipynb`.
-2. Right panel: **Accelerator = GPU T4 x2**, **Internet = On**.
-3. *Add-ons → Secrets*: add `ROBOFLOW_API_KEY` and `GITHUB_TOKEN`.
-4. Run the cells top to bottom:
-   - **Level 0** (safety net): baseline + first predictions. **Upload `results/Dagdega_predictions.json` right away** (submission 1 of 5).
-   - **Level 1**: contribution + 3 seeds on 2 GPUs in parallel → ablation table.
-   - Final model → predictions (submission 2) + exports.
-   - **Bonus**: YOLO11n / YOLOv12n in the same conditions.
-5. Download `outputs.zip` (Output panel).
+### 1. Laptop setup (Windows, once, ~20 min)
+1. Install **Python 3.12** (python.org, tick "Add to PATH") and **Git** (git-scm.com).
+2. Open *PowerShell*:
+```bash
+git clone -b claude/kind-carson-f28ybz https://github.com/kssy06/dagdega-greenathon.git
+```
+```bash
+cd dagdega-greenathon
+```
+```bash
+python -m venv venv
+```
+```bash
+venv\Scripts\activate
+```
+```bash
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+```
+```bash
+pip install -r requirements.txt
+```
+```bash
+python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+The last line must print `True NVIDIA GeForce RTX 4060 ...`.
+3. Windows settings → Power → **never sleep when plugged in**. Keep the laptop plugged in all night.
+4. Roboflow API key: `setx ROBOFLOW_API_KEY "your_key"`, then **close and reopen** PowerShell (and run `venv\Scripts\activate` again).
 
-**Several accounts = more GPUs.** Each teammate can run part of the runs:
-`python scripts/05_agent.py run --plan level1 --device 0 --shard 0/4` (account A GPU0), `--shard 1/4` (A GPU1),
-`--shard 2/4` / `3/4` on account B. Then copy all `results/runs/*.json` into one folder and run
-`python scripts/05_agent.py report`.
+### 2. Run it on the laptop (Person A)
+```bash
+python scripts/01_download.py
+```
+```bash
+python scripts/02_check_and_stats.py --fix
+```
+```bash
+python scripts/03_balance.py
+```
+**Level 0** (baseline + safety-net submission):
+```bash
+python scripts/05_agent.py run --plan level0 --device 0
+```
+```bash
+python scripts/06_predict_coco.py --weights runs_train/baseline_s0/weights/best.pt
+```
+→ upload `results/Dagdega_predictions.json` to the Drive (submission 1).
+Watch the time per epoch during the first run: if it's > 90 s, set `EPOCHS = 40` in `config.py`.
+If "CUDA out of memory": `BATCH = 16`.
 
-If one epoch takes > 2 min: set `EPOCHS = 40` in `config.py`. If "CUDA out of memory": `BATCH = 16`.
+**Level 1** (contribution + 3 seeds, overnight, resumable: just rerun the same line after any crash):
+```bash
+python scripts/05_agent.py run --plan level1 --device 0
+```
+**Final** (in the morning): the best experiment on validation is printed by the agent and listed in `results/summary.csv`.
+```bash
+python scripts/06_predict_coco.py --weights runs_train/phys_full_s0/weights/best.pt
+```
+```bash
+python scripts/07_export.py --weights runs_train/phys_full_s0/weights/best.pt --skip-coreml
+```
+(Replace `phys_full` with the best experiment. CoreML for the iPhone is made by Ultralytics Platform, see step 4.)
 
-### 2. iPhone 15 (do it TONIGHT with the baseline model, don't wait for the final one)
-- **Route A, no Mac:** install the free **Ultralytics YOLO** app from the App Store. Upload `best.pt` to the Ultralytics Platform and import it into the app (QR code / model list). Check that the class names shown are ours.
-- **Route B, with a Mac:** open Ultralytics' open-source `yolo-ios-app` in Xcode, drop `export/model_fp16.mlpackage` into the project, run on the iPhone. Xcode's debug gauges also show RAM, energy and thermal state.
-- **Demo for the pitch:** point the phone at test images shown on a laptop screen.
+### 3. Kaggle (Person B, bonus + backup)
+1. Kaggle → *Create* → *Notebook* → *File* → *Import notebook* → `kaggle_runner.ipynb`.
+2. Right panel: **Accelerator = GPU T4 x2**, **Internet = On**. *Add-ons → Secrets*: `ROBOFLOW_API_KEY`, `GITHUB_TOKEN`.
+3. Run cells 1-4 (setup + data), then the **BONUS** cell (10) and cell 11 (zip). For long runs use
+   *Save Version → Save & Run All*, which keeps running when the browser is closed.
+4. Download `outputs.zip`, copy its `results/runs/*.json` into the laptop's `results/runs/`, then run
+   `python scripts/05_agent.py report`.
 
-### 3. Measuring on the iPhone (P5, 30 points)
+### 4. iPhone 15, no Mac needed (Person B, TONIGHT with the baseline model)
+1. App Store → install **Ultralytics YOLO** (version ≥ 8.9.17).
+2. On the PC: platform.ultralytics.com → free account → upload `best.pt` (*Models → Upload*).
+3. On the model page → *Deploy/Export* → **Core ML** → when the export is done, click its **QR** button.
+4. In the app: tap the **QR button** (bottom toolbar) → scan → confirm. The model appears under **Custom**
+   and then works **offline**.
+5. Check that the class names are ours, then point the camera at trash/printed test images → live detection.
+   This is also the demo for the pitch.
+6. Do it again in the morning with the final model.
+
+### 5. Measuring on the iPhone (P5, 30 points)
 Same protocol for every model, input 640×640:
 1. Charge the iPhone to **100%**, plug it into the charger **through the USB-C wattmeter**.
 2. **Idle:** app open, model paused → write 3 wattmeter readings in `results/phone/idle.csv` (column `watts`).
@@ -69,7 +129,7 @@ Same protocol for every model, input 640×640:
 
 Jury scale (smartphone): FPS ≥10 = level 1 (6 pts) · p95 < 150 ms = 4 pts.
 
-### 4. Final deliverables (one zip, Sunday 12:00)
+### 6. Final deliverables (one zip, Sunday 12:00)
 - [ ] `Dagdega_predictions.json` (COCO, test set), uploaded to the team's Drive (max 5 submissions, the last one counts)
 - [ ] model `.pt` + `.onnx` (+ `.mlpackage`) — `export/`
 - [ ] code (this repo) + `requirements.txt` + versions/seeds (inside every `results/runs/*.json`)
