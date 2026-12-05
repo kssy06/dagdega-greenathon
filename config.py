@@ -29,7 +29,7 @@ IMGSZ = 640  # the jury measures at 640x640
 EPOCHS = 40
 PILOT_EPOCHS = 20  # short runs used only to CHOOSE the network (P2 justification)
 BATCH = 16  # 16 fits an 8 GB laptop GPU (RTX 4060) and a Kaggle T4. Lower to 8 if "CUDA out of memory"
-WORKERS = 4
+WORKERS = 6  # online UW-PhysAug runs on the CPU: 4 workers left the GPU waiting (2:02/epoch vs 0:54)
 PATIENCE = 20  # early stop if no improvement for N epochs
 
 # ---------------------------------------------------------------- data preparation
