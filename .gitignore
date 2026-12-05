@@ -1,0 +1,12 @@
+# heavy / generated
+data/
+runs_train/
+export/
+*.pt
+*.onnx
+*.mlpackage/
+*.cache
+__pycache__/
+.ipynb_checkpoints/
+# keep the small result files (json, csv, md, png) -> they ARE our proof
+weights/
