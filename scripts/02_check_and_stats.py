@@ -176,7 +176,7 @@ if __name__ == "__main__":
     names = class_names(C.RAW_DIR / "data_abs.yaml")
 
     rep = leakage(splits, a.fix)
-    (OUT / "leakage_report.txt").write_text("\n".join(rep) + "\n")
+    (OUT / "leakage_report.txt").write_text("\n".join(rep) + "\n", encoding="utf-8")
     print("\n".join(rep))
 
     cs = class_stats(splits, names)
@@ -188,7 +188,7 @@ if __name__ == "__main__":
 
     bg = backgrounds(splits)
     print("\nBackground images (no object):\n  " + "\n  ".join(bg))
-    with open(OUT / "leakage_report.txt", "a") as f:
+    with open(OUT / "leakage_report.txt", "a", encoding="utf-8") as f:
         f.write("\nBackground images:\n" + "\n".join(bg) + "\n")
 
     bs = box_sizes(splits, names)

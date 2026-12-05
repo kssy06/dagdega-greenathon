@@ -143,11 +143,11 @@ def build(out_dir: Path, mode: str, train_dir: Path, plan: dict, names: list[str
             write_label(out_dir / "train" / "labels" / f"{stem}.txt", new_rows)
     for stem, crop in bgs:  # identical background images in every dataset (fair comparison)
         cv2.imwrite(str(out_dir / "train" / "images" / f"{stem}.jpg"), crop, [cv2.IMWRITE_JPEG_QUALITY, 95])
-        (out_dir / "train" / "labels" / f"{stem}.txt").write_text("")
+        (out_dir / "train" / "labels" / f"{stem}.txt").write_text("", encoding="utf-8")
     y = dict(base_yaml)
     y["path"] = str(out_dir)
     y["train"] = str(out_dir / "train" / "images")
-    with open(out_dir / "data.yaml", "w") as f:
+    with open(out_dir / "data.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(y, f, sort_keys=False)
     n = len(list((out_dir / "train" / "images").iterdir()))
     print(f"[{mode}] {out_dir}: {n} train images")
@@ -173,7 +173,7 @@ def build_enhanced(src_dir: Path, out_dir: Path, splits: dict, base_yaml: dict):
     y.update(path=str(out_dir), train=str(out_dir / "train" / "images"), val=str(out_dir / "valid" / "images"))
     if "test" in splits:
         y["test"] = str(out_dir / "test" / "images")
-    with open(out_dir / "data.yaml", "w") as f:
+    with open(out_dir / "data.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(y, f, sort_keys=False)
     print(f"[enhanced] {out_dir}: train/valid/test colour-corrected")
 
@@ -202,7 +202,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     splits = split_dirs(C.RAW_DIR)
     names = class_names(C.RAW_DIR / "data_abs.yaml")
-    with open(C.RAW_DIR / "data_abs.yaml") as f:
+    with open(C.RAW_DIR / "data_abs.yaml", encoding="utf-8") as f:
         base_yaml = yaml.safe_load(f)
 
     # real water colours of the TRAIN photos -> UW-PhysAug uses them in priority
@@ -235,7 +235,7 @@ if __name__ == "__main__":
            f"(target = {C.BALANCE_TARGET_RATIO} x most frequent class, max {C.BALANCE_MAX_COPIES} extra copies/image).\n"
            f"Images duplicated: {len(plan)}, extra copies: {sum(plan.values())}, background crops: {len(bgs)}\n"
            f"Imbalance ratio max/min: before {max(nz_b) / min(nz_b):.1f}x -> after {max(nz_a) / min(nz_a):.1f}x\n")
-    (OUT / "balancing.txt").write_text(txt + df.to_string(index=False) + "\n")
+    (OUT / "balancing.txt").write_text(txt + df.to_string(index=False) + "\n", encoding="utf-8")
     print(txt)
     print(df.to_string(index=False))
     examples(splits["train"])

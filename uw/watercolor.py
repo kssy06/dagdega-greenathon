@@ -87,4 +87,4 @@ def save(colors: np.ndarray, out_json: Path, out_png: Path | None = None) -> dic
 def load(json_path: Path) -> np.ndarray | None:
     if not Path(json_path).exists():
         return None
-    return np.array(json.loads(Path(json_path).read_text())["colors_linear_rgb"], np.float32)
+    return np.array(json.loads(Path(json_path).read_text(encoding="utf-8"))["colors_linear_rgb"], np.float32)

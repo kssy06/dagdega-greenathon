@@ -35,6 +35,12 @@ import pandas as pd  # noqa: E402
 
 import config as C  # noqa: E402
 
+for _s in (sys.stdout, sys.stderr):  # Windows consoles (cp1252) cannot print some symbols: never crash on them
+    try:
+        _s.reconfigure(errors="replace")
+    except Exception:
+        pass
+
 R = C.RESULTS_DIR
 TRAIN = Path(__file__).resolve().parent / "04_train.py"
 
@@ -44,7 +50,7 @@ def log(row: dict):
     R.mkdir(exist_ok=True)
     f = R / "agent_log.csv"
     new = not f.exists()
-    with open(f, "a", newline="") as fh:
+    with open(f, "a", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(row))
         if new:
             w.writeheader()
@@ -121,14 +127,14 @@ def cmd_tune(a):
     for p in a.grid:
         f = C.RUNS_JSON_DIR / f"phys_full_s0_tune_p{p}.json"
         if f.exists():
-            d = json.loads(f.read_text())
+            d = json.loads(f.read_text(encoding="utf-8"))
             rows.append({"online_p": p, "epochs": epochs, "val_map50_95": d["val"]["map50_95"]})
     df = pd.DataFrame(rows).sort_values("val_map50_95", ascending=False)
     df.to_csv(R / "tuning.csv", index=False)
     print(df.to_string(index=False))
     if len(df):
         best = float(df.iloc[0].online_p)
-        (R / "tuned.json").write_text(json.dumps({"phys_full_online_p": best}))
+        (R / "tuned.json").write_text(json.dumps({"phys_full_online_p": best}), encoding="utf-8")
         print(f"[agent] best online p on validation = {best}. Put it in config.py EXPERIMENTS['phys_full'] "
               f"if different from {C.EXPERIMENTS['phys_full']['online_p']}, BEFORE level1.")
 
@@ -137,7 +143,7 @@ def cmd_tune(a):
 def load_runs() -> pd.DataFrame:
     rows = []
     for f in sorted(C.RUNS_JSON_DIR.glob("*.json")):
-        d = json.loads(f.read_text())
+        d = json.loads(f.read_text(encoding="utf-8"))
         rows.append({"run": d["run"], "exp": d["exp"], "seed": d["seed"], "model": d["model"], "data": d["data"],
                      "online_p": d["online_physaug_p"], "fraction": d.get("fraction", 1.0),
                      "tuning": "_tune_" in d["run"], "epochs_done": d["epochs_done"],
@@ -177,7 +183,7 @@ def pilot_report(df):
            + p[cols].round(4).to_markdown(index=False)
            + f"\n\nBest on VALIDATION: **{p.iloc[0].model}**. All candidates run far above 10 FPS on an iPhone 15 "
              "(nano/small models), so the choice is made on accuracy, and on training time if it is close.\n")
-    (R / "pilot.md").write_text(txt)
+    (R / "pilot.md").write_text(txt, encoding="utf-8")
 
 
 def ms(x):
@@ -235,7 +241,7 @@ def report(quiet=False):
         p = welch_p(s.test_map50_95, base.test_map50_95) if e != C.BASELINE_EXP else np.nan
         lines.append(f"| {e} | {desc[e]} | {len(s)} | {ms(s.test_map50_95)} | {d95:+.2f} | {ms(s.test_map50)} | "
                      f"{d50:+.2f} | {ms(s.test_recall)} | {'' if np.isnan(p) else f'{p:.3f}'} |")
-    (R / "ablation.md").write_text("\n".join(lines) + "\n")
+    (R / "ablation.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     # ---- per-class: baseline vs best experiment (checks 'no class degraded by > 1 point')
     best_exp = best_deployable(df) or C.BASELINE_EXP  # chosen on VALIDATION, deployable on the iPhone
@@ -246,7 +252,7 @@ def report(quiet=False):
         t = pd.DataFrame({"baseline": pc(C.BASELINE_EXP), best_exp: pc(best_exp)})
         t["delta"] = t[best_exp] - t["baseline"]
         (R / "per_class.md").write_text(f"# Per-class test mAP50-95 (points): baseline vs {best_exp}\n\n"
-                                        + t.round(2).to_markdown() + "\n")
+                                        + t.round(2).to_markdown() + "\n", encoding="utf-8")
 
     # ---- families (bonus)
     fam = summ.copy()
@@ -295,7 +301,7 @@ def report(quiet=False):
     plt.savefig(R / "pareto.png", dpi=150)
     plt.close()
     if not quiet:
-        print((R / "ablation.md").read_text())
+        print((R / "ablation.md").read_text(encoding="utf-8"))
         print(f"[agent] best experiment on validation: {best_exp}")
         print(f"[agent] reports written in {R}")
 

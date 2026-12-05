@@ -12,7 +12,7 @@ IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 
 def load_yaml(path: Path) -> dict:
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -45,7 +45,7 @@ def read_label(lbl: Path) -> list[tuple[int, list[float]]]:
     if not lbl.exists():
         return []
     rows = []
-    for line in lbl.read_text().strip().splitlines():
+    for line in lbl.read_text(encoding="utf-8").strip().splitlines():
         v = line.split()
         if len(v) < 5:
             continue

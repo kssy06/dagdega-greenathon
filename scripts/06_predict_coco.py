@@ -43,7 +43,7 @@ def main():
 
     gt = None
     if a.gt:
-        gt = json.loads(Path(a.gt).read_text())
+        gt = json.loads(Path(a.gt).read_text(encoding="utf-8"))
         fname2id = {Path(im["file_name"]).name: im["id"] for im in gt["images"]}
         cname2id = {c["name"]: c["id"] for c in gt["categories"]}
         cls2cat = {k: cname2id.get(v) for k, v in names.items()}
@@ -53,7 +53,7 @@ def main():
     else:
         fname2id = {p.name: i for i, p in enumerate(imgs)}
         cls2cat = {k: k for k in names}
-        (Path(a.out).parent / "image_id_map.json").write_text(json.dumps(fname2id, indent=1))
+        (Path(a.out).parent / "image_id_map.json").write_text(json.dumps(fname2id, indent=1), encoding="utf-8")
         print("No --gt given: image_id = index in sorted file list (saved image_id_map.json), category_id = class index")
 
     dets, skipped = [], 0
@@ -71,7 +71,7 @@ def main():
                          "bbox": [round(x1, 2), round(y1, 2), round(x2 - x1, 2), round(y2 - y1, 2)],
                          "score": round(s, 5)})
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_text(json.dumps(dets))
+    Path(a.out).write_text(json.dumps(dets), encoding="utf-8")
     print(f"{len(dets)} detections on {len(imgs) - skipped} images -> {a.out}" +
           (f" ({skipped} images not in GT skipped)" if skipped else ""))
 

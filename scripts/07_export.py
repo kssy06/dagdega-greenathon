@@ -104,8 +104,8 @@ def main():
     lines.append(f"\nParams: {out['params'] / 1e6:.2f} M — GFLOPs@640: {out['gflops_640']} — MACs: {out['macs_G_640']} G")
     lines.append("CoreML INT8 weights use the same 8-bit scheme; its accuracy can only be run on macOS/iPhone.")
     C.RESULTS_DIR.mkdir(exist_ok=True)
-    (C.RESULTS_DIR / "quantization.md").write_text("\n".join(lines) + "\n")
-    (C.RESULTS_DIR / "export.json").write_text(json.dumps(out, indent=2))
+    (C.RESULTS_DIR / "quantization.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (C.RESULTS_DIR / "export.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     print("\n".join(lines))
 
 

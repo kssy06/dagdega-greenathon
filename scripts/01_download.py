@@ -106,7 +106,7 @@ def write_clean_yaml():
         d["test"] = str(splits["test"] / "images")
     else:
         print("WARNING: no test/ split in the download. Ask the organizers which images are the test set!")
-    with open(C.RAW_DIR / "data_abs.yaml", "w") as f:
+    with open(C.RAW_DIR / "data_abs.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(d, f, sort_keys=False)
     print("Classes:", names)
     for s, p in splits.items():

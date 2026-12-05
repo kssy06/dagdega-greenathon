@@ -101,7 +101,7 @@ def main():
     }
     C.RUNS_JSON_DIR.mkdir(parents=True, exist_ok=True)
     out = C.RUNS_JSON_DIR / f"{run_name}.json"
-    out.write_text(json.dumps(rec, indent=2))
+    out.write_text(json.dumps(rec, indent=2), encoding="utf-8")
     print(f"\n=== {run_name}: val mAP50-95={rec['val']['map50_95']}  TEST mAP50-95={rec['test']['map50_95']} "
           f"recall={rec['test']['recall']}  ({train_min:.0f} min)\nSaved {out}")
 
