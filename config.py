@@ -33,8 +33,8 @@ WORKERS = 4
 PATIENCE = 20  # early stop if no improvement for N epochs
 
 # ---------------------------------------------------------------- data preparation
-BALANCE_TARGET_RATIO = 1.0  # rare classes are pushed towards (most frequent class count * ratio)
-BALANCE_MAX_COPIES = 8  # an image is never duplicated more than this many extra times
+BALANCE_TARGET_RATIO = 0.4  # rare classes are pushed towards 40% of the most frequent class (urchin dominates: 1.0 made 4x data)
+BALANCE_MAX_COPIES = 2  # an image is duplicated at most 2 extra times (keeps epochs short enough for 9 runs overnight)
 # background images (no trash: rocks, sand, water) cut from the train photos where there is no box.
 # They teach the model what is NOT trash -> fewer false alarms on rocks. Added equally to all datasets.
 BACKGROUND_FRACTION = 0.05  # 5% of train images (Ultralytics recommends 0-10%)
