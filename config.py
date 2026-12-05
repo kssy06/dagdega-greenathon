@@ -26,7 +26,7 @@ TRAIN_DIR = ROOT / "runs_train"  # heavy Ultralytics outputs (weights, plots) (g
 
 # ---------------------------------------------------------------- training (same for every experiment = fair)
 IMGSZ = 640  # the jury measures at 640x640
-EPOCHS = 60
+EPOCHS = 40
 PILOT_EPOCHS = 20  # short runs used only to CHOOSE the network (P2 justification)
 BATCH = 16  # 16 fits an 8 GB laptop GPU (RTX 4060) and a Kaggle T4. Lower to 8 if "CUDA out of memory"
 WORKERS = 4
