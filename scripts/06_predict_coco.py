@@ -33,6 +33,10 @@ def main():
 
     from ultralytics import YOLO
 
+    from uw.colorlayer import register
+
+    register()  # models with the UW-CC colour layer
+
     model = YOLO(a.weights)
     names = model.names if isinstance(model.names, dict) else dict(enumerate(model.names))
     imgs = sorted(p for p in Path(a.images).iterdir() if p.suffix.lower() in IMG_EXT)

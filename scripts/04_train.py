@@ -51,16 +51,27 @@ def main():
 
     if online_p > 0:
         from uw.physaug import install
+        from uw.watercolor import load
 
-        install(online_p)
-        print(f"UW-PhysAug online augmentation ON (p={online_p})")
+        colors = load(C.RESULTS_DIR / "p1" / "water_colors.json")
+        install(online_p, colors)
+        print(f"UW-PhysAug online augmentation ON (p={online_p}, "
+              f"{0 if colors is None else len(colors)} real water colours from the train set)")
 
     import torch
     import ultralytics
     from ultralytics import YOLO
 
+    model_path = exp["model"]
+    if exp.get("uwcc"):
+        from uw.colorlayer import build_checkpoint, register
+
+        register()
+        model_path = str(build_checkpoint(exp["model"], C.WEIGHTS_DIR))
+        print(f"UW-CC water-colour layer ON ({model_path})")
+
     t0 = time.time()
-    model = YOLO(exp["model"])
+    model = YOLO(model_path)
     model.train(data=str(data_yaml), epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, workers=a.workers,
                 patience=C.PATIENCE, seed=a.seed, deterministic=True, device=a.device,
                 project=str(C.TRAIN_DIR), name=run_name, exist_ok=True, plots=True, fraction=a.fraction)
@@ -78,6 +89,7 @@ def main():
 
     rec = {
         "run": run_name, "exp": a.exp, "seed": a.seed, "model": exp["model"], "data": exp["data"],
+        "uwcc": bool(exp.get("uwcc", False)),
         "online_physaug_p": online_p, "epochs": a.epochs, "epochs_done": epochs_done, "imgsz": a.imgsz,
         "batch": a.batch, "patience": C.PATIENCE, "fraction": a.fraction, "train_minutes": round(train_min, 1),
         "params": int(n_params), "gflops": round(float(gflops), 2),

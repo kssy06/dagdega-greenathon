@@ -18,6 +18,10 @@ flowchart TD
     G --> N[pareto.png<br/>accuracy - latency - energy]
     O{agent: tune<br/>AutoML-lite} -->|short runs, p in 0.3/0.5/0.8| C
     O --> P[tuning.csv: best p chosen on VALIDATION]
+    Q{agent: pilot} -->|4 networks, 20 epochs| C
+    Q --> S[pilot.md: network choice]
+    G --> T[best.json: best DEPLOYABLE idea on validation]
+    T --> U{agent: seeds} -->|seeds 1,2 for baseline + best| C
 ```
 
 Rules the agent follows:

@@ -53,8 +53,18 @@ def _smooth_field(h, w, rng, cells=4):
     return f / (f.max() + 1e-6)
 
 
+# real water colours measured on the TRAIN images (uw/watercolor.py). When set, most degradations use them.
+_COLORS = None
+P_DATA_COLOR = 0.7  # 70% of the time: a real water colour of this dataset, 30%: a generic water type (robustness)
+
+
+def set_water_colors(colors):
+    global _COLORS
+    _COLORS = None if colors is None or len(colors) == 0 else np.asarray(colors, np.float32)
+
+
 def degrade(img_bgr: np.ndarray, rng: np.random.Generator | None = None, strength: float = 1.0,
-            return_info: bool = False):
+            return_info: bool = False, colors=None):
     """Apply one random physics-based underwater degradation to a uint8 BGR image."""
     if rng is None:
         rng = np.random.default_rng(random.getrandbits(32))
@@ -62,12 +72,21 @@ def degrade(img_bgr: np.ndarray, rng: np.random.Generator | None = None, strengt
     rgb = img_bgr[..., ::-1].astype(np.float32) / 255.0
     lin = _srgb_to_lin(rgb)
 
-    # 1) water type + random variation
-    wname = rng.choice(list(WATER_TYPES))
-    wt = WATER_TYPES[wname]
+    # 1) water type + random variation (prioritise the real water colours of this dataset)
+    colors = _COLORS if colors is None else colors
+    if colors is not None and len(colors) and rng.random() < P_DATA_COLOR:
+        from uw.watercolor import nearest_type
+
+        B0 = colors[int(rng.integers(len(colors)))]
+        wname = nearest_type(B0)  # attenuation of the closest water type
+        B = np.clip(B0 * rng.uniform(0.9, 1.1, 3) * rng.uniform(0.8, 1.2), 0, 1).astype(np.float32)
+        wname = "data:" + wname
+    else:
+        wname = str(rng.choice(list(WATER_TYPES)))
+        B = np.clip(np.array(WATER_TYPES[wname]["B"], np.float32) * rng.uniform(0.8, 1.2, 3) * rng.uniform(0.6, 1.2), 0, 1)
+    wt = WATER_TYPES[wname.replace("data:", "")]
     beta_d = np.array(wt["beta"], np.float32) * rng.uniform(0.8, 1.25, 3).astype(np.float32)
     beta_b = beta_d * np.float32(rng.uniform(0.7, 1.1))
-    B = np.clip(np.array(wt["B"], np.float32) * rng.uniform(0.8, 1.2, 3) * rng.uniform(0.6, 1.2), 0, 1)
 
     # 2) extra distance map: base distance + vertical gradient (top = farther) + smooth noise
     d0 = rng.uniform(0.2, 1.5) * strength  # moderate: objects must stay visible (labels stay true)
@@ -135,25 +154,28 @@ try:  # subclass of Ultralytics' photometric transform step (applied after mosai
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             self.uw_p = _P
+            self.uw_colors = _COLORS  # travels with the dataset to the workers too
 
         def __call__(self, labels):
             if self.uw_p > 0 and random.random() < self.uw_p:
                 img = labels.get("img")
                 if isinstance(img, np.ndarray) and img.ndim == 3 and img.shape[2] == 3:
-                    labels["img"] = degrade(img)
+                    labels["img"] = degrade(img, colors=self.uw_colors)
             return super().__call__(labels)
 
 except ImportError:  # ultralytics not installed (e.g. only using degrade() for offline copies)
     UWAlbumentations = None
 
 
-def install(p: float = 0.5):
+def install(p: float = 0.5, colors=None):
     """Plug UW-PhysAug into Ultralytics' training augmentation pipeline.
 
     Validation / test images are never touched (Ultralytics only uses this step for training).
     """
     global _P
     _P = float(p)
+    if colors is not None:
+        set_water_colors(colors)
     from ultralytics.data import augment
 
     augment.Albumentations = UWAlbumentations  # v8_transforms() now builds our subclass

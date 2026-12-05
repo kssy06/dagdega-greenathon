@@ -2,45 +2,51 @@
 
 Underwater trash detection that is **robust to murky water** and **runs live on an iPhone 15**.
 
-## The idea in 30 seconds
+## The method in 30 seconds
 
-| | |
-|---|---|
-| **Model** | YOLO26n (family 2 of the brief: light, NMS-free, made for embedded devices) |
-| **Contribution** | **UW-PhysAug**: physics-informed underwater augmentation. During training we create realistic "murkier water" versions of the photos using the underwater image formation model (red light absorbed first, blue/green haze from backscatter, scattering blur, weak ROV lighting, marine snow, noise). |
-| **Why it is smart** | It only happens during training, so there's **zero extra cost on the phone**. Recent papers show physics-based augmentation helps underwater detection, while "cleaning" images first often hurts. |
-| **Board** | iPhone 15 (smartphone category), CoreML FP16 on the Apple Neural Engine |
+| Piece | What it does | Cost on the phone |
+|---|---|---|
+| **Network** | YOLO, chosen by a short **pilot** among YOLO26n/s and YOLO11n/s (P2 justification) | — |
+| **Data prep (P1)** | Leakage check · class balancing · **background crops** (rocks/sand with no trash, so the model learns what is NOT trash) · **water-colour analysis** of every train photo | 0 |
+| **UW-PhysAug (P3)** | Training photos made "murkier" with the underwater image formation model (red absorbed first, haze, scattering blur, weak ROV light, marine snow). It uses **the real water colours measured in this dataset** 70% of the time. | 0 (training only) |
+| **UW-CC (P3)** | A tiny first layer **inside the network** that measures each image's water colour and re-balances R/G/B (starts as a gray-world white balance, then learns). 12 parameters. | ~0 |
+| **Tested alternative** | Classic colour correction of every image (red compensation + gray-world + CLAHE) | needs a filter the app can't run |
+
+**Every idea is kept only if it improves the score on the validation images.** The agent picks the final model automatically (`results/best.json`).
 
 ## Project map
 
 ```
-config.py                    <- ALL settings (team name, epochs, experiments)
-uw/physaug.py                <- our contribution (UW-PhysAug)
-scripts/01_download.py       P1  download Roboflow dataset, fix labels
-scripts/02_check_and_stats.py P1 leakage check (test must be unseen) + class stats + image quality
-scripts/03_balance.py        P1  mandatory balancing (2 versions: classic copies / physics copies)
-scripts/04_train.py              train 1 experiment x 1 seed, evaluate on valid + test, save JSON
-scripts/05_agent.py          P3+P6 experiment agent: runs everything, ablation, mean±std, t-test, Pareto
-scripts/06_predict_coco.py   P4  <TEAM>_predictions.json (COCO)
-scripts/07_export.py         P5  ONNX / INT8 / CoreML + accuracy loss after quantization + FLOPs
-scripts/08_phone_metrics.py  P5  iPhone numbers -> p50/p95, FPS level, W, J/image, FPS/W, throttling
-kaggle_runner.ipynb              run everything on Kaggle (free GPU T4 x2)
-results/                         all proofs for the report (small files, commit them)
+config.py                      <- ALL settings (team name, model, epochs, experiments, plans)
+uw/physaug.py                  UW-PhysAug (physics-based augmentation)
+uw/colorlayer.py               UW-CC (learned water-colour layer inside the network)
+uw/watercolor.py               water-colour analysis of the train photos
+uw/enhance.py                  classic colour correction (tested alternative)
+scripts/01_download.py         P1  download Roboflow dataset, fix labels
+scripts/02_check_and_stats.py  P1  leakage check, class stats, object sizes, image quality, background count
+scripts/03_balance.py          P1  water colours, balancing, background crops, the datasets to compare
+scripts/04_train.py                train 1 experiment x 1 seed, evaluate on valid + test, save a JSON
+scripts/05_agent.py            P3+P6 the experiment agent: plans, runs, ablation, mean±std, t-test, Pareto, best model
+scripts/06_predict_coco.py     P4  <TEAM>_predictions.json (COCO)
+scripts/07_export.py           P5  ONNX / INT8 / CoreML + accuracy kept after quantization + params/FLOPs
+scripts/08_phone_metrics.py    P5  iPhone numbers -> p50/p95, FPS level, W, J/image, FPS/W, throttling
+kaggle_runner.ipynb                Person B: pilot + bonus on Kaggle (backup for everything)
+results/                           all proofs for the report (small files, commit them)
 ```
 
-## Step by step
+## Who does what (team of 2)
 
-### 0. Who does what (team of 2)
 | Person A — laptop (RTX 4060) | Person B — Kaggle + iPhone |
 |---|---|
-| Laptop setup, then data steps 1-3 | Kaggle + Roboflow + Ultralytics Platform accounts |
-| Level 0 (baseline) → **first submission** | Installs the **Ultralytics YOLO** app on the iPhone 15 |
-| Level 1 (all ablation runs, same GPU = fair) overnight | Bonus runs on Kaggle (other YOLO families) |
-| Final predictions + exports | iPhone import (QR), live test, measurements, report |
+| Laptop setup → data → **Level 0** → **submission 1** | Kaggle notebook: **pilot** (choice of network) |
+| **Level 1** + **seeds** overnight (same GPU = fair ablation) | Ultralytics Platform + iPhone: **test the import tonight** |
+| Morning: final predictions + exports | Kaggle: **bonus** families + colour-correction alternative |
+| | Wattmeter, measurements, report + pitch |
 
-### 1. Laptop setup (Windows, once, ~20 min)
-1. Install **Python 3.12** (python.org, tick "Add to PATH") and **Git** (git-scm.com).
-2. Open *PowerShell*:
+## Person A — laptop
+
+### Setup (Windows, once, ~20 min)
+Install **Python 3.12** (python.org, tick "Add to PATH") and **Git**. Then in PowerShell:
 ```bash
 git clone -b claude/kind-carson-f28ybz https://github.com/kssy06/dagdega-greenathon.git
 ```
@@ -62,11 +68,13 @@ pip install -r requirements.txt
 ```bash
 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 ```
-The last line must print `True NVIDIA GeForce RTX 4060 ...`.
-3. Windows settings → Power → **never sleep when plugged in**. Keep the laptop plugged in all night.
-4. Roboflow API key: `setx ROBOFLOW_API_KEY "your_key"`, then **close and reopen** PowerShell (and run `venv\Scripts\activate` again).
+It must print `True NVIDIA GeForce RTX 4060 ...`. Then save the Roboflow key, close and reopen PowerShell, and run `venv\Scripts\activate` again:
+```bash
+setx ROBOFLOW_API_KEY "your_key"
+```
+Windows settings → Power → **never sleep when plugged in**. Keep the laptop plugged in all night.
 
-### 2. Run it on the laptop (Person A)
+### Data (P1)
 ```bash
 python scripts/01_download.py
 ```
@@ -76,73 +84,78 @@ python scripts/02_check_and_stats.py --fix
 ```bash
 python scripts/03_balance.py
 ```
-**Level 0** (baseline + safety-net submission):
+Look at `results/p1/`: `water_colors.png`, `physaug_examples.jpg`, `enhancement_examples.jpg`, `class_stats_after.png`.
+
+### Level 0: baseline + first submission (safety net)
 ```bash
 python scripts/05_agent.py run --plan level0 --device 0
 ```
 ```bash
 python scripts/06_predict_coco.py --weights runs_train/baseline_s0/weights/best.pt
 ```
-→ upload `results/Dagdega_predictions.json` to the Drive (submission 1).
-Watch the time per epoch during the first run: if it's > 90 s, set `EPOCHS = 40` in `config.py`.
-If "CUDA out of memory": `BATCH = 16`.
+Upload `results/Dagdega_predictions.json` to the Drive (submission 1 of 5).
+Watch the time per epoch: if it's > 90 s, set `EPOCHS = 40` in `config.py`. If "CUDA out of memory", set `BATCH = 8`.
 
-**Level 1** (contribution + 3 seeds, overnight, resumable: just rerun the same line after any crash):
+If Person B's pilot finds a clearly better network (> +1.5 val points), set `MAIN_MODEL` in `config.py`, then rerun Level 0 with `--runs baseline:0` after deleting `results/runs/baseline_s0.json`.
+
+### Level 1 + seeds (overnight, resumable: rerun the same line after any crash)
 ```bash
-python scripts/05_agent.py run --plan level1 --device 0
+python scripts/05_agent.py run --plan level1 seeds --device 0
 ```
-**Final** (in the morning): the best experiment on validation is printed by the agent and listed in `results/summary.csv`.
+Level 1 = one run per idea (ablation). `seeds` then automatically adds seeds 1 and 2 for the baseline and for the best idea.
+
+### Final (morning)
 ```bash
-python scripts/06_predict_coco.py --weights runs_train/phys_full_s0/weights/best.pt
+python scripts/05_agent.py report
+```
+`results/best.json` names the final model, chosen on validation and deployable on the iPhone. For example, if it is `phys_uwcc`:
+```bash
+python scripts/06_predict_coco.py --weights runs_train/phys_uwcc_s0/weights/best.pt
 ```
 ```bash
-python scripts/07_export.py --weights runs_train/phys_full_s0/weights/best.pt --skip-coreml
+python scripts/07_export.py --weights runs_train/phys_uwcc_s0/weights/best.pt --skip-coreml
 ```
-(Replace `phys_full` with the best experiment. CoreML for the iPhone is made by Ultralytics Platform, see step 4.)
+Upload the new predictions (submission 2). The CoreML file for the iPhone is made by Ultralytics Platform (below).
 
-### 3. Kaggle (Person B, bonus + backup)
-1. Kaggle → *Create* → *Notebook* → *File* → *Import notebook* → `kaggle_runner.ipynb`.
-2. Right panel: **Accelerator = GPU T4 x2**, **Internet = On**. *Add-ons → Secrets*: `ROBOFLOW_API_KEY`, `GITHUB_TOKEN`.
-3. Run cells 1-4 (setup + data), then the **BONUS** cell (10) and cell 11 (zip). For long runs use
-   *Save Version → Save & Run All*, which keeps running when the browser is closed.
-4. Download `outputs.zip`, copy its `results/runs/*.json` into the laptop's `results/runs/`, then run
-   `python scripts/05_agent.py report`.
+## Person B — Kaggle and iPhone
 
-### 4. iPhone 15, no Mac needed (Person B, TONIGHT with the baseline model)
-1. App Store → install **Ultralytics YOLO** (version ≥ 8.9.17).
-2. On the PC: platform.ultralytics.com → free account → upload `best.pt` (*Models → Upload*).
-3. On the model page → *Deploy/Export* → **Core ML** → when the export is done, click its **QR** button.
-4. In the app: tap the **QR button** (bottom toolbar) → scan → confirm. The model appears under **Custom**
-   and then works **offline**.
-5. Check that the class names are ours, then point the camera at trash/printed test images → live detection.
-   This is also the demo for the pitch.
-6. Do it again in the morning with the final model.
+### Kaggle
+Import `kaggle_runner.ipynb`, set **GPU T4 x2** + **Internet On**, add the secrets `ROBOFLOW_API_KEY` and `GITHUB_TOKEN`. Run the **pilot** first, then the **bonus**. Give the `results/runs/*.json` to Person A.
 
-### 5. Measuring on the iPhone (P5, 30 points)
-Same protocol for every model, input 640×640:
+### iPhone 15, no Mac (test it TONIGHT)
+1. App Store → **Ultralytics YOLO** (≥ 8.9.17).
+2. platform.ultralytics.com → free account → *Models → Upload* `best.pt`.
+3. Model page → export **Core ML** → click the **QR** button.
+4. In the app: **QR button** (bottom toolbar) → scan → confirm. The model goes under **Custom** and works **offline**.
+5. **Also test the colour-layer model tonight:** on the laptop run
+   `python -c "from pathlib import Path; from uw.colorlayer import build_checkpoint; build_checkpoint('yolo26n.pt', Path('weights'))"`,
+   then upload `weights/yolo26n-uwcc.pt` the same way. If the Platform or the app refuses it, add `"uwcc", "phys_uwcc"` to `NOT_DEPLOYABLE` in `config.py`.
+6. Demo: point the camera at trash or at test images shown on a laptop screen.
+
+### Measuring on the iPhone (P5)
+Input 640×640, same protocol for every model:
 1. Charge the iPhone to **100%**, plug it into the charger **through the USB-C wattmeter**.
-2. **Idle:** app open, model paused → write 3 wattmeter readings in `results/phone/idle.csv` (column `watts`).
-3. **Run 10 minutes nonstop** on the same scene. Every 10 s write a line in `results/phone/<exp>.csv`:
-   `t_s,latency_ms,fps,watts,temp_c` (read `ms` and `FPS` from the app screen; screen-record and read it back afterwards if that's easier).
-4. `python scripts/08_phone_metrics.py` gives p50/p95, FPS level, W, J/image, FPS/W and the throttling curve.
-   Then `python scripts/05_agent.py report` puts the phone numbers in the Pareto curve.
+2. **Idle:** app open, model paused → 3 readings in `results/phone/idle.csv` (column `watts`).
+3. **10 minutes nonstop** on the same scene. Every 10 s write a line in `results/phone/<exp>.csv`:
+   `t_s,latency_ms,fps,watts,temp_c` (read `ms` and `FPS` from the app; screen-recording and reading it back afterwards is easier).
+4. `python scripts/08_phone_metrics.py`, then `python scripts/05_agent.py report` (adds the phone numbers to the Pareto curve).
 
 Jury scale (smartphone): FPS ≥10 = level 1 (6 pts) · p95 < 150 ms = 4 pts.
 
-### 6. Final deliverables (one zip, Sunday 12:00)
-- [ ] `Dagdega_predictions.json` (COCO, test set), uploaded to the team's Drive (max 5 submissions, the last one counts)
-- [ ] model `.pt` + `.onnx` (+ `.mlpackage`) — `export/`
-- [ ] code (this repo) + `requirements.txt` + versions/seeds (inside every `results/runs/*.json`)
+## Final deliverables (one zip, Sunday 12:00)
+- [ ] `Dagdega_predictions.json` (COCO, test set) on the Drive (max 5 submissions, the last one counts)
+- [ ] model `.pt` + `.onnx` (`export/`)
+- [ ] code (this repo) + `requirements.txt` + versions/seeds (in every `results/runs/*.json`)
 - [ ] report PDF ≤ 10 pages
 - [ ] agent workflow diagram (`docs/agent_workflow.md`)
-- [ ] 3–5 seed results on the test set: `results/all_runs.csv`, `results/ablation.md`
+- [ ] 3 seed results on the test set: `results/all_runs.csv`, `results/ablation.md`
 - [ ] precision–latency–energy curve: `results/pareto.png`
 
 ## Ask the organizers
-1. Which images form the **test set** the jury scores (the Roboflow `test` split?) and which **image_id / category_id**? If there is a COCO file, use `06_predict_coco.py --gt file.json`.
-2. Do they lend a **USB-C wattmeter**? Otherwise buy one.
-3. The link to the team's Google Drive folder.
+1. Which images form the **test set** (the Roboflow `test` split?) and which **image_id / category_id**? If there is a COCO file, use `06_predict_coco.py --gt file.json`.
+2. Do they lend a **USB-C wattmeter**?
+3. The Drive link.
 
 ## Reproducibility
-Fixed seeds (0, 1, 2), `deterministic=True`, pinned `ultralytics==8.4.227`. Each run's JSON stores all parameters, library versions and the GPU.
-External data: none by default (TrashCan 1.0 pre-training is optional and must be declared in the report).
+Seeds 0/1/2, `deterministic=True`, pinned `ultralytics==8.4.227`, all data steps seeded (laptop and Kaggle build identical datasets).
+Each run's JSON stores parameters, library versions and GPU. External data: none (only COCO-pretrained weights).

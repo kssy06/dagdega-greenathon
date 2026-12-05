@@ -41,6 +41,10 @@ def main():
 
     from ultralytics import YOLO
 
+    from uw.colorlayer import register
+
+    register()  # models with the UW-CC colour layer
+
     EXP.mkdir(exist_ok=True)
     out = {"source_weights": a.weights, "exports": {}, "test_map50_95": {}, "errors": {}}
 

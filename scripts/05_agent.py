@@ -69,16 +69,25 @@ def run_one(exp, seed, device, extra=(), tag=""):
     return ok
 
 
-def cmd_run(a):
+def plan_todo(p):
+    """Runs of one plan. 'seeds' is decided at the moment it starts (needs the finished ablation)."""
+    if p != "seeds":
+        return list(C.PLANS[p])
+    best = best_deployable(load_runs())
+    if best is None:
+        print("[agent] no finished ablation run yet -> run level0/level1 first")
+        return []
+    print(f"[agent] best experiment on validation = {best} -> extra seeds for it and the baseline")
     todo = []
-    for p in a.plan or []:
-        todo += C.PLANS[p]
-    for r in a.runs or []:
-        e, s = r.split(":")
-        todo.append((e, int(s)))
-    if a.shard:
-        i, n = map(int, a.shard.split("/"))
-        todo = todo[i::n]
+    for sd in C.SEEDS_EXTRA:
+        todo += [(C.BASELINE_EXP, sd)] + ([(best, sd)] if best != C.BASELINE_EXP else [])
+    return todo
+
+
+def cmd_run(a):
+    stages = list(a.plan or [])  # plan names, each resolved when it starts
+    if a.runs:
+        stages.append([(e, int(s)) for e, s in (r.split(":") for r in a.runs)])
     extra = []
     if a.epochs:
         extra += ["--epochs", str(a.epochs)]
@@ -88,10 +97,18 @@ def cmd_run(a):
         extra += ["--batch", str(a.batch)]
     if a.imgsz:
         extra += ["--imgsz", str(a.imgsz)]
-    print(f"[agent] {len(todo)} runs planned on device {a.device}: {todo}")
-    for e, s in todo:
-        run_one(e, s, a.device, extra)
-        report(quiet=True)
+    for stage in stages:
+        todo = plan_todo(stage) if isinstance(stage, str) else stage
+        if a.shard:
+            i, n = map(int, a.shard.split("/"))
+            todo = todo[i::n]
+        print(f"[agent] stage {stage if isinstance(stage, str) else 'runs'}: {len(todo)} runs on device {a.device}: {todo}")
+        for e, s in todo:
+            ex = list(extra)
+            if e.startswith("pilot_") and not a.epochs:
+                ex += ["--epochs", str(C.PILOT_EPOCHS)]  # pilot = short runs, only to choose the network
+            run_one(e, s, a.device, ex)
+            report(quiet=True)
     report()
 
 
@@ -133,6 +150,36 @@ def load_runs() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def main_runs(df):
+    if df.empty:
+        return df
+    return df[(~df.tuning) & (df.fraction >= 1.0) & (~df.exp.str.startswith("pilot_"))]
+
+
+def best_deployable(df):
+    """Best experiment on VALIDATION (seed-averaged) among those that can run in the iPhone app."""
+    m = main_runs(df)
+    m = m[~m.exp.isin(C.NOT_DEPLOYABLE)] if len(m) else m
+    if m.empty:
+        return None
+    return m.groupby("exp").val_map50_95.mean().idxmax()
+
+
+def pilot_report(df):
+    """P2: justify the choice of network + size with short runs in identical conditions."""
+    p = df[df.exp.str.startswith("pilot_")]
+    if p.empty:
+        return
+    p = p.assign(min_per_epoch=(p.train_min / p.epochs_done).round(2)).sort_values("val_map50_95", ascending=False)
+    cols = ["model", "epochs_done", "val_map50_95", "test_map50_95", "params_M", "gflops", "gpu_infer_ms",
+            "min_per_epoch"]
+    txt = ("# Pilot: choice of the network (short runs, same data, same settings)\n\n"
+           + p[cols].round(4).to_markdown(index=False)
+           + f"\n\nBest on VALIDATION: **{p.iloc[0].model}**. All candidates run far above 10 FPS on an iPhone 15 "
+             "(nano/small models), so the choice is made on accuracy, and on training time if it is close.\n")
+    (R / "pilot.md").write_text(txt)
+
+
 def ms(x):
     x = np.asarray(x, float) * 100  # in mAP points
     return f"{x.mean():.2f} ± {x.std(ddof=1):.2f}" if len(x) > 1 else f"{x.mean():.2f}"
@@ -155,7 +202,8 @@ def report(quiet=False):
         print("[agent] no runs yet")
         return
     df.drop(columns="_per_class").to_csv(R / "all_runs.csv", index=False)
-    main = df[(~df.tuning) & (df.fraction >= 1.0)]
+    pilot_report(df)
+    main = main_runs(df)
     if main.empty:
         return
     g = main.groupby("exp")
@@ -168,10 +216,13 @@ def report(quiet=False):
 
     # ---- ablation table
     base = main[main.exp == C.BASELINE_EXP]
-    order = ["baseline", "phys_balance", "phys_full"]
-    desc = {"baseline": "YOLO26n, balanced (classic aug copies), default training",
+    order = ["baseline", "enh_preproc", "uwcc", "phys_balance", "phys_full", "phys_uwcc"]
+    desc = {"baseline": f"{C.MAIN_MODEL.replace('.pt', '')}, balanced (classic aug copies), default training",
+            "enh_preproc": "alternative tested: classic colour correction (red comp. + gray-world + CLAHE) on all images",
             "phys_balance": "+ UW-PhysAug for the balancing copies",
-            "phys_full": "+ UW-PhysAug online during training (p from config)"}
+            "uwcc": "+ UW-CC learned water-colour layer (no physics aug)",
+            "phys_full": "+ UW-PhysAug online during training (p from config)",
+            "phys_uwcc": "+ UW-PhysAug (copies + online) + UW-CC water-colour layer (full method)"}
     lines = ["# Ablation (test set, unseen images) — values in mAP points, mean ± std over seeds\n",
              "| Config | What changes | seeds | mAP50-95 | Δ vs baseline | mAP50 | Δ mAP50 | Recall | p-value (Welch) |",
              "|---|---|---|---|---|---|---|---|---|"]
@@ -187,7 +238,9 @@ def report(quiet=False):
     (R / "ablation.md").write_text("\n".join(lines) + "\n")
 
     # ---- per-class: baseline vs best experiment (checks 'no class degraded by > 1 point')
-    best_exp = summ.sort_values("val_map50_95_mean", ascending=False).iloc[0].exp  # chosen on VALIDATION
+    best_exp = best_deployable(df) or C.BASELINE_EXP  # chosen on VALIDATION, deployable on the iPhone
+    w = C.TRAIN_DIR / f"{best_exp}_s0" / "weights" / "best.pt"
+    (R / "best.json").write_text(json.dumps({"exp": best_exp, "weights": str(w.relative_to(C.ROOT)).replace("\\", "/")}))
     pc = lambda e: pd.DataFrame(list(main[main.exp == e]._per_class)).mean() * 100  # noqa: E731
     if len(base):
         t = pd.DataFrame({"baseline": pc(C.BASELINE_EXP), best_exp: pc(best_exp)})

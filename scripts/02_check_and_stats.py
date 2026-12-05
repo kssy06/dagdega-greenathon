@@ -5,6 +5,7 @@ Outputs in results/p1/ :
     class_stats_before.csv/.png   instances per class per split (before balancing)
     box_sizes.csv                 small / medium / large objects per class
     image_quality.csv/.png        colour cast, brightness, contrast, sharpness of the underwater images
+    enhancement_examples.jpg      original vs classic colour/contrast correction (report figure)
 
 Usage:
     python scripts/02_check_and_stats.py          # report only
@@ -90,6 +91,35 @@ def class_stats(splits: dict, names: list[str]) -> pd.DataFrame:
     return df
 
 
+def backgrounds(splits: dict) -> list[str]:
+    """Images with no object at all (= background images, they teach what is NOT trash)."""
+    out = []
+    for s, d in splits.items():
+        imgs = list_images(d)
+        n_bg = sum(1 for p in imgs if not read_label(label_path(p)))
+        out.append(f"{s}: {n_bg}/{len(imgs)} background images ({100 * n_bg / max(1, len(imgs)):.1f}%)")
+    return out
+
+
+def enhancement_examples(train_dir: Path, n: int = 4):
+    from uw.enhance import clahe_lab, enhance, gray_world, red_compensation
+
+    imgs = list_images(train_dir)
+    rng = np.random.default_rng(2)
+    rows = []
+    for i in rng.choice(len(imgs), min(n, len(imgs)), replace=False):
+        im = cv2.resize(cv2.imread(str(imgs[i])), (320, 320))
+        steps = [("original", im), ("red compensation", red_compensation(im)),
+                 ("+ gray-world", gray_world(red_compensation(im))), ("+ CLAHE", enhance(im))]
+        tiles = []
+        for name, t in steps:
+            t = t.copy()
+            cv2.putText(t, name, (5, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
+            tiles.append(t)
+        rows.append(np.hstack(tiles))
+    cv2.imwrite(str(OUT / "enhancement_examples.jpg"), np.vstack(rows))
+
+
 def box_sizes(splits: dict, names: list[str]) -> pd.DataFrame:
     rows = []
     for s, d in splits.items():
@@ -156,7 +186,16 @@ if __name__ == "__main__":
     if tr.min() > 0:
         print(f"Imbalance ratio in train (max/min): {tr.max() / tr.min():.1f}x")
 
-    box_sizes(splits, names).to_csv(OUT / "box_sizes.csv", index=False)
+    bg = backgrounds(splits)
+    print("\nBackground images (no object):\n  " + "\n  ".join(bg))
+    with open(OUT / "leakage_report.txt", "a") as f:
+        f.write("\nBackground images:\n" + "\n".join(bg) + "\n")
+
+    bs = box_sizes(splits, names)
+    bs.to_csv(OUT / "box_sizes.csv", index=False)
+    print("\nObject sizes (COCO: small < 32x32 px, large > 96x96 px at 640):\n",
+          bs.groupby("split")[[c for c in ("small", "medium", "large") if c in bs]].sum())
+    enhancement_examples(splits["train"])
     q = image_quality(splits)
     q.to_csv(OUT / "image_quality.csv", index=False)
     print("\nImage quality (means per split):\n", q.groupby("split").mean(numeric_only=True).round(1))
