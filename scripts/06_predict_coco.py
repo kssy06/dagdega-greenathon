@@ -1,6 +1,8 @@
 """STEP 6 - (P4) Predictions on the unseen test images -> <TEAM_NAME>_predictions.json (COCO format).
 
-IMPORTANT: ask the organizers which test images and which COCO ids they use.
+By default it uses gt/test_annotations.coco.json = the official Roboflow COCO export of the test split
+(image_id from Roboflow, category_id 1..12 because Roboflow puts the super-category at id 0).
+IMPORTANT: still ask the organizers which test images and which COCO ids they use.
 If they give (or Roboflow gives) a COCO annotation file of the test set (e.g. test/_annotations.coco.json),
 pass it with --gt : image_id and category_id are then taken from it (matched by file name / class name),
 and the script also computes mAP50-95 / recall with the official COCO tool.
@@ -24,7 +26,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--weights", required=True)
     ap.add_argument("--images", default=str(C.RAW_DIR / "test" / "images"))
-    ap.add_argument("--gt", help="COCO ground-truth json of the test set (for ids + evaluation)")
+    default_gt = C.ROOT / "gt" / "test_annotations.coco.json"  # official Roboflow COCO export of the test split (v1)
+    ap.add_argument("--gt", default=str(default_gt) if default_gt.exists() else None,
+                    help="COCO ground-truth json of the test set (for ids + evaluation). Default: gt/test_annotations.coco.json")
     ap.add_argument("--out", default=str(C.RESULTS_DIR / f"{C.TEAM_NAME}_predictions.json"))
     ap.add_argument("--conf", type=float, default=0.001, help="low threshold = best mAP")
     ap.add_argument("--device", default="0")
