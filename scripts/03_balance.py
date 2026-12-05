@@ -111,6 +111,9 @@ def background_crops(train_dir: Path, fraction: float) -> list[tuple[str, np.nda
     return out
 
 
+COPY_MAX_SIDE = 1024  # long side of the balancing copies (still > 640 so zoom augmentation keeps detail)
+
+
 def build(out_dir: Path, mode: str, train_dir: Path, plan: dict, names: list[str], base_yaml: dict,
           bgs: list[tuple[str, np.ndarray]] = ()):
     if out_dir.exists():
@@ -124,6 +127,9 @@ def build(out_dir: Path, mode: str, train_dir: Path, plan: dict, names: list[str
             link_or_copy(lbl, out_dir / "train" / "labels" / lbl.name)
     for img, k in plan.items():
         im = cv2.imread(str(img))
+        s = COPY_MAX_SIDE / max(im.shape[:2])  # the frames are 1920x1080 and training uses 640:
+        if s < 1:  # shrink the copies first -> ~4x faster to make and to load (labels are relative, unchanged)
+            im = cv2.resize(im, (round(im.shape[1] * s), round(im.shape[0] * s)), interpolation=cv2.INTER_AREA)
         rows = read_label(label_path(img))
         for j in range(k):
             rng = np.random.default_rng(zlib.crc32(f"{img.name}|{j}|{SEED}".encode()))  # reproducible
