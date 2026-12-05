@@ -7,7 +7,10 @@ TEAM_NAME = "Dagdega"  # used for <TEAM_NAME>_predictions.json
 
 ROBOFLOW_WORKSPACE = "fatmas-workspace-kgmvv"
 ROBOFLOW_PROJECT = "detect-underwater-lfukb"
-ROBOFLOW_VERSION = None  # None = latest version; or put a number, e.g. 2
+ROBOFLOW_VERSION = 1  # pinned for reproducibility (the only version, 2026-06-16)
+# Dataset facts (Roboflow, checked 2026-12-05): 5323 images, 12 classes, split train 3726 / valid 1065 / test 532.
+# 7 trash classes: tire_rubber, rope_fiber, bottle_glass, bottle_plastic, can_metal, net_plastic, bag_plastic
+# 5 animal classes: animal_urchin (4049 boxes, the biggest), animal_etc, animal_sponge, animal_shells, animal_fish
 ROBOFLOW_FORMAT = "yolov11"  # YOLO txt labels + data.yaml
 
 # ---------------------------------------------------------------- folders
