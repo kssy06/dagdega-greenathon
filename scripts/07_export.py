@@ -34,7 +34,7 @@ def size_mb(p: Path) -> float:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--weights", required=True)
-    ap.add_argument("--data", default=str(C.BAL_PHYSICS_DIR / "data.yaml"))
+    ap.add_argument("--data", default=str(C.RAW_DIR / "data_abs.yaml"))  # original splits: INT8 calibration on train, eval on test
     ap.add_argument("--device", default="0")
     ap.add_argument("--skip-coreml", action="store_true")
     a = ap.parse_args()

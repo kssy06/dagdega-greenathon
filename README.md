@@ -29,7 +29,12 @@ scripts/04_train.py                train 1 experiment x 1 seed, evaluate on vali
 scripts/05_agent.py            P3+P6 the experiment agent: plans, runs, ablation, mean±std, t-test, Pareto, best model
 scripts/06_predict_coco.py     P4  <TEAM>_predictions.json (COCO)
 scripts/07_export.py           P5  ONNX / INT8 / CoreML + accuracy kept after quantization + params/FLOPs
-scripts/08_phone_metrics.py    P5  iPhone numbers -> p50/p95, FPS level, W, J/image, FPS/W, throttling
+scripts/08_phone_metrics.py    P5  iPhone numbers -> p50/p95, FPS level, W, J/image, FPS/W, throttling (wattmeter OR battery method)
+scripts/09_package.py              ONE command at the end: report + final predictions + exports + ROV mission + deliverables zip
+scripts/10_rov_mission.py      BONUS simulated ROV mission on the real test videos (map, video, robustness per water condition)
+docs/report_template.md            report template (French, follows the grid P1..P7)
+docs/pitch.md                      5-minute pitch outline + likely jury questions
+gt/test_annotations.coco.json      official Roboflow COCO export of the test split (ids used for the predictions)
 kaggle_runner.ipynb                Person B: pilot + bonus on Kaggle (backup for everything)
 results/                           all proofs for the report (small files, commit them)
 ```
@@ -104,18 +109,15 @@ python scripts/05_agent.py run --plan level1 seeds --device 0
 ```
 Level 1 = one run per idea (ablation). `seeds` then automatically adds seeds 1 and 2 for the baseline and for the best idea.
 
-### Final (morning)
+### Final (morning): ONE command
+When the night runs are finished (or at 6:00: press Ctrl+C if `phys_full` is still running):
 ```bash
-python scripts/05_agent.py report
+python scripts/09_package.py
 ```
-`results/best.json` names the final model, chosen on validation and deployable on the iPhone. For example, if it is `phys_uwcc`:
-```bash
-python scripts/06_predict_coco.py --weights runs_train/phys_uwcc_s0/weights/best.pt
-```
-```bash
-python scripts/07_export.py --weights runs_train/phys_uwcc_s0/weights/best.pt --skip-coreml
-```
-Upload the new predictions (submission 2). The CoreML file for the iPhone is made by Ultralytics Platform (below).
+It writes the report tables (`results/ablation.md`, `summary.csv`, `per_class.md`, `pareto.png`, `best.json`), the final
+`results/Dagdega_predictions.json` with the best deployable model (chosen on validation), the ONNX/INT8 exports,
+the simulated ROV mission (`results/rov/`) and **`Dagdega_deliverables.zip`** (send it to your teammate).
+Add `--skip-rov` if short on time.
 
 ## Person B — Kaggle and iPhone
 
@@ -133,6 +135,10 @@ Import `kaggle_runner.ipynb`, set **GPU T4 x2** + **Internet On**, add the secre
 6. Demo: point the camera at trash or at test images shown on a laptop screen.
 
 ### Measuring on the iPhone (P5)
+**No wattmeter?** Battery method: fill `results/phone/battery.csv` with `exp,duration_s,pct_start,pct_end`
+(an `idle` row: 10 min app open, model paused; one row per model: 20 min nonstop; phone unplugged, brightness fixed,
+airplane mode). Power = % used × 46,740 J / duration. The per-model CSV then only needs `t_s,latency_ms,fps`.
+
 Input 640×640, same protocol for every model:
 1. Charge the iPhone to **100%**, plug it into the charger **through the USB-C wattmeter**.
 2. **Idle:** app open, model paused → 3 readings in `results/phone/idle.csv` (column `watts`).

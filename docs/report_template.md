@@ -1,0 +1,97 @@
+# SmallTrash-Net — Détection robuste de déchets sous-marins embarquée sur iPhone 15
+
+**Équipe Dagdega** — GREENATHON 1.0, ENSIT, 5–6 décembre 2026
+Carte embarquée : **iPhone 15** (Apple A16 Bionic, 6 Go RAM, Neural Engine 16 cœurs), modèle **Core ML FP16**, application *Ultralytics YOLO* (exécution locale, hors ligne).
+
+> **Mode d'emploi du gabarit** : remplacer chaque `[CROCHET]` par la valeur du fichier indiqué. Tous les fichiers sont dans le zip livré (`results/…`). Garder ≤ 10 pages : 1 figure + 1 tableau max par section. Supprimer ce bloc.
+
+---
+
+## Résumé (≈ 8 lignes)
+
+Nous détectons 7 types de déchets et 5 classes d'animaux dans des images de ROV très troubles (eau verte, turbide, faible contraste). Notre contribution combine (1) **UW-PhysAug**, une augmentation physique fondée sur le modèle de formation d'image sous-marine et **calibrée sur les couleurs d'eau réellement mesurées dans la base**, et (2) **UW-CC**, une couche apprise de compensation de couleur de l'eau **intégrée au réseau** (12 paramètres, coût nul sur téléphone). Un agent d'expérimentation automatique entraîne, compare et sélectionne les modèles sur la validation, avec 3 seeds et tests statistiques. Modèle final : **[best.json → exp]**, mAP50-95 test **[valeur]** (baseline 0,581), rappel **[valeur]**, **[FPS] FPS** et p95 **[ms] ms** sur iPhone 15, **[J/image] J/image**. Bonus : comparaison multi-architectures [si fait] et **mission ROV simulée**.
+
+---
+
+## P1 — Données (5 pts)
+
+**Base** : « detect underwater » (Roboflow, version 1), 5 323 images 1920×1080 issues de vidéos de ROV ; 12 classes ; split train 3 726 / valid 1 065 / test 532 (images jamais vues, utilisées uniquement pour le rapport final). Les annotations polygonales (4 410 fichiers, 15 286 polygones) ont été converties en boîtes.
+
+**Contrôle de fuite** : 0 photo source commune entre train/valid/test (nom d'origine Roboflow) et 0 image identique octet par octet (MD5) → `results/p1/leakage_report.txt`.
+
+**Statistiques** (`results/p1/class_stats_before.png`, `box_sizes.csv`, `image_quality.png`) :
+- déséquilibre 7,5× (animal_urchin 2 899 boîtes vs bag_plastic 389 en train) ;
+- 38 % de petits objets (< 32² px à 640) : principale difficulté ;
+- 17 % d'images sans objet (sable, roches, herbiers) : négatifs naturels ;
+- images très dégradées : déficit de rouge ≈ 52, contraste ≈ 20 (sur 255).
+
+**Analyse de la couleur de l'eau** (`results/p1/water_colors.png`) : couleur de fond (pixels hors boîtes, RGB linéaire) de 800 images train. Types d'eau les plus proches : côtière verte 331, côtière turbide 287, portuaire trouble 180, océanique bleue 2. → l'eau de cette base est **verte/turbide, presque jamais bleue** : nos augmentations utilisent ces couleurs réelles.
+
+**Équilibrage obligatoire** (`results/p1/class_stats_after.png`, `balancing.txt`) : sur-échantillonnage par *repeat factor* des images contenant des classes rares (cible 0,4 × classe majoritaire, ≤ 2 copies supplémentaires par image) + 186 recadrages de fond sans déchet. 3 726 → 6 621 images ; déséquilibre 7,5× → 4,7× (les oursins co-apparaissent avec les classes rares, d'où un ratio non nul). Les classes rares passent d'environ 400 à environ 1 200 boîtes. **Deux versions identiques en nombre** : copies avec augmentation classique (baseline) ou avec UW-PhysAug → comparaison équitable.
+
+## P2 — Choix du modèle (5 pts)
+
+**YOLO26n** (Ultralytics 8.4.227, pré-entraîné COCO, 2,5 M paramètres, 5,9 GFLOPs à 640) : architecture récente *NMS-free* (sortie end-to-end → latence stable, pas de post-traitement sur le téléphone), taille nano adaptée à la catégorie smartphone (≥ 10 FPS visé). [Si pilote/bonus fait : tableau `results/pilot.md` ou `families.md` — comparaison YOLO26n / YOLO11n / YOLO12n mêmes données, mêmes réglages.]
+Prétraitement adapté : correction de couleur intégrée au réseau (UW-CC, P3) plutôt qu'un filtre externe que l'application iPhone ne peut pas exécuter ; alternative classique testée : compensation du rouge + gray-world + CLAHE [si fait : `enh_preproc`].
+Réglages communs : 640 px, 40 époques, batch 16, AdamW auto, patience 20, `deterministic=True`, seeds 0/1/2.
+
+## P3 — Contribution scientifique (30 pts)
+
+### Méthode
+**UW-PhysAug** (`uw/physaug.py`) — modèle de formation d'image sous-marine (Jaffe–McGlamery ; Akkaynak & Treibitz 2018) :
+I_c = J_c · e^(−β_c·d) + B_c · (1 − e^(−β_c^B·d)), c ∈ {R,G,B}
+avec carte de distance d variable (gradient vertical + champ lisse), coefficients β inspirés des types d'eau de Jerlov, **lumière de voile B tirée à 70 % parmi les couleurs d'eau mesurées dans la base** (30 % types génériques), plus diffusion avant (flou), lampe de ROV avec vignetage, neige marine et bruit capteur. Purement photométrique (boîtes inchangées), utilisée **uniquement à l'entraînement** (hors ligne pour les copies d'équilibrage + en ligne p = 0,5) → **coût nul à l'inférence**. Figure : `results/p1/physaug_examples.jpg`.
+
+**UW-CC** (`uw/colorlayer.py`) — couche 0 du réseau : x' = x · σ(W·moy_RGB(x) + b), 12 paramètres, initialisée en **balance des blancs gray-world différentiable** (W = −k(I − 1/3), k = 4), puis apprise avec le détecteur. Adaptative par image, exportée dans Core ML/ONNX avec le réseau (aucun filtre externe).
+
+### Résultats — ablation (`results/ablation.md`, test, mAP en points, moyenne ± écart-type sur seeds)
+
+| Configuration | mAP50-95 | Δ vs baseline | Rappel | p-value (Welch) |
+|---|---|---|---|---|
+| Baseline (équilibrage + aug. classique) | [..] ± [..] | — | [..] | — |
+| + UW-CC | [..] | [..] | [..] | |
+| + UW-PhysAug + UW-CC | [..] ± [..] | [..] | [..] | [..] |
+| + UW-PhysAug seul [si fait] | [..] | [..] | [..] | |
+
+- **Seeds** : 3 entraînements (seeds 0, 1, 2) pour la baseline et le meilleur modèle → `results/summary.csv`, `all_runs.csv`.
+- **Pas de dégradation par classe** : `results/per_class.md` (Δ par classe ; commenter toute classe en baisse).
+- **Robustesse** (`results/rov/robustness.md`) : mAP sur tout le test sous eau « telle que filmée », « turbide » et « profonde/sombre » → pourcentage de performance conservé.
+- **Interprétation honnête** : [si le gain est < +5 points : les images de la base sont déjà très dégradées ; l'augmentation apporte surtout de la robustesse aux conditions plus dures (voir robustesse) plutôt qu'un gain sur le test « tel que filmé ».]
+
+### Positionnement par rapport à l'état de l'art
+Restauration/amélioration d'image (UDCP, Sea-thru, réseaux de type WaterNet/FUnIE-GAN) : coûteuse et non optimisée pour la détection. Augmentations génériques (HSV, flou) : sans physique de l'eau. Notre approche : physique **calibrée sur la base** + correction **dans** le détecteur, entraînée de bout en bout, sans coût embarqué.
+
+## P4 — Résultats sur le jeu de test (10 pts)
+
+Prédictions COCO JSON (`Dagdega_predictions.json`, identifiants officiels de l'export COCO Roboflow) : **mAP50-95 = [..]**, mAP50 = [..], rappel (AR@100) = [..] (outil officiel pycocotools). Par taille : petits [..], moyens [..], grands [..] (baseline : 0,140 / 0,398 / 0,680). Soumission 1 (baseline) : 0,581.
+
+## P5 — Embarqué et énergie (30 pts)
+
+- **Export** : `.pt`, ONNX FP32, ONNX INT8 (`models/`), Core ML FP16 via Ultralytics Platform. Perte de précision après quantification : `results/quantization.md`.
+- **Complexité** : [params] M paramètres, [GFLOPs] GFLOPs, [MACs] G MACs à 640 (`results/export.json`).
+- **Mesures sur iPhone 15** (entrée 640×640, même protocole pour chaque modèle, en présence du jury) : `results/phone/phone_summary.csv`
+
+| Modèle | FPS (médiane) | p50 (ms) | p95 (ms) | Puissance (W) | J/image | FPS/W | Chute FPS (throttling) |
+|---|---|---|---|---|---|---|---|
+| [final] | [..] | [..] | [..] | [..] | [..] | [..] | [..] % |
+
+- **Barème smartphone** : FPS ≥ 10 → niveau 1 ; p95 < 150 ms.
+- **Méthode énergie** : [wattmètre USB-C prêté] **ou** méthode batterie : téléphone débranché, luminosité fixe, mode avion ; 10 min au repos puis 20 min d'inférence continue ; P = %consommé × 46 740 J / durée (batterie 3 349 mAh × 3,877 V = 12,98 Wh) ; J/image = P / FPS ; puissance du modèle = P − P_repos.
+- **Température** : non exposée par iOS → throttling mesuré par la chute de FPS entre le début et la fin de l'essai (`results/phone/throttling.png`).
+- **Courbe précision–latence–énergie** : `results/pareto.png`.
+
+## P6 — Agents IA (10 pts)
+
+Agent d'expérimentation (`scripts/05_agent.py`, schéma `docs/agent_workflow.md`) : planifie les expériences (plans level0 → level1 → seeds), lance chaque entraînement (reprise automatique après coupure), journalise paramètres/versions/GPU (`results/runs/*.json`, `agent_log.csv`), évalue sur valid + test, choisit **sur la validation** le meilleur modèle **déployable**, ajoute automatiquement les seeds 1 et 2 pour la baseline et ce modèle, puis produit ablation (moyenne ± écart-type, test de Welch), tableau par classe, Pareto et `best.json`. Script final unique (`scripts/09_package.py`) : rapport, prédictions, exports, mission ROV et zip des livrables. Assistant IA de développement : Claude (Anthropic) pour le code et la documentation, validés par l'équipe.
+
+## P7 — Reproductibilité et livrables
+
+Seeds 0/1/2, `deterministic=True` (deux lancements identiques donnent exactement les mêmes courbes), `ultralytics==8.4.227`, `requirements.txt`, étapes de données toutes seedées. Données externes : aucune (seulement les poids COCO pré-entraînés). Code : dépôt GitHub `kssy06/dagdega-greenathon`.
+
+## Bonus
+
+- **Mission ROV simulée (+10)** (`scripts/10_rov_mission.py`, `results/rov/`) : le modèle « embarqué » parcourt les **vraies séquences vidéo de test** dans l'ordre (une ligne de prospection par vidéo, trajectoire en lacets), avec des conditions qui se dégradent au cours de la plongée (6 → 24 m : telle que filmée → turbide → profonde/sombre, via UW-PhysAug) ; calcul embarqué simulé en temps réel (caméra 25 FPS, latence = latence mesurée sur iPhone, images perdues si le modèle est occupé) ; suivi IoU → objets uniques trouvés et carte (`mission_map.png`), vidéo annotée (`mission_video.mp4`), taux de détection par phase. Résultats : [objets trouvés, % d'images traitées, taux de détection par phase].
+- **Comparatif multi-architectures (+5)** : [si fait : `results/families.md`].
+
+## Limites et perspectives
+Petits objets (AP 0,14 baseline) ; annotations manquantes observées sur certaines images ; images de test issues des mêmes vidéos que l'entraînement (frames voisines) → généralisation à valider sur d'autres sites (ex. BePLi v2). Perspectives : résolution 960 pour les petits objets, déploiement sur ROV réel avec iPhone en caisson étanche.

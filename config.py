@@ -29,7 +29,7 @@ IMGSZ = 640  # the jury measures at 640x640
 EPOCHS = 40
 PILOT_EPOCHS = 20  # short runs used only to CHOOSE the network (P2 justification)
 BATCH = 16  # 16 fits an 8 GB laptop GPU (RTX 4060) and a Kaggle T4. Lower to 8 if "CUDA out of memory"
-WORKERS = 4
+WORKERS = 6  # online UW-PhysAug runs on the CPU: 4 workers left the GPU waiting (2:02/epoch vs 0:54)
 PATIENCE = 20  # early stop if no improvement for N epochs
 
 # ---------------------------------------------------------------- data preparation
@@ -77,8 +77,10 @@ PLANS = {
     "pilot": [(f"pilot_{_stem(m)}", 0) for m in PILOT_MODELS],  # run with PILOT_EPOCHS
     "level0": [("baseline", 0)],
     # ablation, 1 seed each (the most complete first, so the best model exists early)
-    # 2x2 design: physaug yes/no x colour layer yes/no (with baseline). 3 runs so level1 + seeds end before 6:00.
-    "level1": [("phys_uwcc", 0), ("phys_full", 0), ("uwcc", 0)],
+    # incremental ablation: baseline -> + colour layer (uwcc) -> + physaug (phys_uwcc). Physaug runs are CPU-bound
+    # on the laptop (~77 min), so phys_full (physaug alone) runs LAST ("late"), only if time is left.
+    "level1": [("phys_uwcc", 0), ("uwcc", 0)],
+    "late": [("phys_full", 0)],
     # "seeds" is computed by the agent: seeds 1 and 2 for the baseline AND for the best experiment on validation
     "seeds": [],
     "bonus": [(e, 0) for e in EXPERIMENTS if e.endswith(("_baseline", "_phys_full")) and not e.startswith("pilot")],
