@@ -11,6 +11,14 @@ You fill ONE small CSV per model in results/phone/ while measuring (see README, 
 
     results/phone/idle.csv   same columns but only 'watts' (app open, camera on, model NOT running / paused)
 
+NO WATTMETER? Battery method (declared in the report). Fill results/phone/battery.csv:
+        exp,duration_s,pct_start,pct_end
+        idle,600,100,99
+        phys_uwcc,1200,99,95
+    (unplugged, brightness fixed, airplane mode). Power = %used x battery energy / duration.
+    iPhone 15 battery: 3349 mAh x 3.877 V = 12.98 Wh = 46,740 J -> 1 % = 467 J.
+    The per-model CSV then only needs t_s, latency_ms, fps (no watts column).
+
 Output: results/phone/phone_summary.csv (+ printed table) and results/phone/throttling.png
 The agent's Pareto curve automatically uses these numbers when the file exists.
 
@@ -32,6 +40,16 @@ import pandas as pd  # noqa: E402
 import config as C  # noqa: E402
 
 PH = C.RESULTS_DIR / "phone"
+BATTERY_J = 3.349 * 3.877 * 3600  # iPhone 15 battery energy (J), ~46,740 J
+
+
+def battery_watts():
+    """exp -> average power (W) from results/phone/battery.csv (battery method)."""
+    f = PH / "battery.csv"
+    if not f.exists():
+        return {}
+    b = pd.read_csv(f)
+    return {r.exp: (r.pct_start - r.pct_end) / 100 * BATTERY_J / r.duration_s for r in b.itertuples()}
 
 # jury scale for "smartphone / single board computer"
 FPS_LEVELS = [(10, 1, 6), (5, 2, 4), (2, 3, 2), (0, 4, 1)]  # (min fps, level, points)
@@ -53,19 +71,23 @@ def p95_points(p95):
 def main():
     PH.mkdir(parents=True, exist_ok=True)
     idle_w = np.nan
+    bat = battery_watts()
     if (PH / "idle.csv").exists():
         idle_w = pd.read_csv(PH / "idle.csv")["watts"].median()
+    elif "idle" in bat:
+        idle_w = bat["idle"]
     rows = []
     plt.figure(figsize=(7, 4))
     for f in sorted(PH.glob("*.csv")):
-        if f.stem in ("idle", "phone_summary"):
+        if f.stem in ("idle", "phone_summary", "battery"):
             continue
         d = pd.read_csv(f)
         lat = d["latency_ms"].dropna() if "latency_ms" in d else pd.Series(dtype=float)
         fps = d["fps"].dropna().median() if "fps" in d and d["fps"].notna().any() else 1000 / lat.median()
-        w = d["watts"].dropna().median() if "watts" in d and d["watts"].notna().any() else np.nan
+        w = d["watts"].dropna().median() if "watts" in d and d["watts"].notna().any() else bat.get(f.stem, np.nan)
+        method = "wattmeter" if "watts" in d and d["watts"].notna().any() else ("battery" if f.stem in bat else "")
         dw = w - idle_w if not np.isnan(idle_w) else np.nan
-        r = {"exp": f.stem, "n_samples": len(d), "fps": round(fps, 1),
+        r = {"exp": f.stem, "energy_method": method, "n_samples": len(d), "fps": round(fps, 1),
              "p50_ms": round(lat.quantile(0.5), 1) if len(lat) else np.nan,
              "p95_ms": round(lat.quantile(0.95), 1) if len(lat) else np.nan,
              "power_w": round(w, 2), "idle_w": round(idle_w, 2), "model_power_w": round(dw, 2),
