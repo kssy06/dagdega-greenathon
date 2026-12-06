@@ -401,8 +401,42 @@ addEventListener('keydown',e=>{
 document.getElementById('stage').addEventListener('click',e=>{if(e.target.closest('.notes'))return;go(e.clientX>innerWidth/2?i+1:i-1)});
 setTimeout(()=>{const h=document.getElementById('help');if(h)h.style.opacity=0},5000);
 
-(function(){const c=document.getElementById('fx'),x=c.getContext('2d');const P=[...Array(70)].map(()=>({x:Math.random()*1280,y:Math.random()*720,r:Math.random()*1.6+.4,v:Math.random()*.25+.06,w:Math.random()*6.28}));
-function f(){x.clearRect(0,0,1280,720);for(const p of P){p.y-=p.v;p.w+=.01;p.x+=Math.sin(p.w)*.15;if(p.y<-5){p.y=725;p.x=Math.random()*1280}x.beginPath();x.arc(p.x,p.y,p.r,0,6.28);x.fillStyle=`rgba(200,235,230,${.10+p.r*.08})`;x.fill()}requestAnimationFrame(f)}
-if(!matchMedia('(prefers-reduced-motion: reduce)').matches)f()})();
+(function(){
+const c=document.getElementById('fx'),x=c.getContext('2d'),W=1280,H=720;
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+const P=[...Array(60)].map(()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.5+.4,v:Math.random()*.22+.05,w:Math.random()*6.28}));
+const TYPES=[
+ {n:'bottle_plastic',w:30,h:86,d(g){g.beginPath();g.roundRect(-15,-28,30,70,8);g.roundRect(-6,-43,12,16,3);g.fill();g.fillRect(-7,-48,14,6)}},
+ {n:'can_metal',w:34,h:58,d(g){g.beginPath();g.roundRect(-17,-27,34,54,6);g.fill();g.globalAlpha*=.6;g.fillRect(-17,-12,34,10)}},
+ {n:'tire_rubber',w:96,h:96,d(g){g.beginPath();g.arc(0,0,46,0,6.283);g.moveTo(24,0);g.arc(0,0,24,0,6.283,true);g.fill('evenodd')}},
+ {n:'bag_plastic',w:80,h:76,d(g){g.beginPath();g.moveTo(-34,-30);g.bezierCurveTo(-10,-42,10,-18,34,-32);g.bezierCurveTo(44,0,28,30,30,38);g.bezierCurveTo(5,26,-12,44,-32,36);g.bezierCurveTo(-42,10,-26,-6,-34,-30);g.fill()}},
+ {n:'bottle_glass',w:28,h:90,d(g){g.beginPath();g.roundRect(-14,-20,28,64,10);g.roundRect(-5,-46,10,28,3);g.fill()}},
+ {n:'rope_fiber',w:110,h:40,d(g){g.lineWidth=7;g.lineCap='round';g.beginPath();g.moveTo(-52,8);g.bezierCurveTo(-25,-22,0,26,24,-6);g.bezierCurveTo(36,-18,46,0,54,-10);g.stroke()}}
+];
+const COL=['#5b7d76','#6d8a7f','#4f6f6a','#7a8f84'];
+function spawn(o,first){o.t=TYPES[Math.floor(Math.random()*TYPES.length)];o.s=.7+Math.random()*.6;
+ o.x=first?Math.random()*W:(Math.random()<.5?-80:W+80);o.y=80+Math.random()*(H-160);
+ o.vx=(o.x<0?1:o.x>W?-1:(Math.random()<.5?-1:1))*(.12+Math.random()*.22);o.vy=(Math.random()-.5)*.12;
+ o.a=Math.random()*6.28;o.va=(Math.random()-.5)*.004;o.ph=Math.random()*6.28;o.col=COL[Math.floor(Math.random()*COL.length)];o.det=0;return o}
+const T=[...Array(7)].map(()=>spawn({},true));
+let next=performance.now()+1500,cur=null,t0=0;
+function frame(now){
+ x.clearRect(0,0,W,H);
+ for(const p of P){p.y-=p.v;p.w+=.01;p.x+=Math.sin(p.w)*.15;if(p.y<-5){p.y=H+5;p.x=Math.random()*W}x.beginPath();x.arc(p.x,p.y,p.r,0,6.283);x.fillStyle=`rgba(200,235,230,${.08+p.r*.07})`;x.fill()}
+ if(!cur&&now>next){const vis=T.filter(o=>o.x>120&&o.x<W-120&&o.y>90&&o.y<H-90);if(vis.length){cur=vis[Math.floor(Math.random()*vis.length)];t0=now}next=now+3600}
+ for(const o of T){
+  o.ph+=.01;o.x+=o.vx;o.y+=o.vy+Math.sin(o.ph)*.12;o.a+=o.va;
+  if(o.x<-140||o.x>W+140||o.y<-140||o.y>H+140){if(o===cur)cur=null;spawn(o,false)}
+  let k=0;if(o===cur){const e=(now-t0)/1000;k=e<.5?e/.5:e<2.4?1:e<2.9?(2.9-e)/.5:0;if(e>2.9)cur=null}
+  x.save();x.translate(o.x,o.y);x.rotate(o.a);x.scale(o.s,o.s);
+  x.filter=`blur(${(3.2-2.4*k).toFixed(2)}px)`;x.globalAlpha=.16+.22*k;x.fillStyle=o.col;x.strokeStyle=o.col;o.t.d(x);x.restore();
+  if(k>0){const bw=o.t.w*o.s*1.15,bh=o.t.h*o.s*1.15,bx=o.x-bw/2,by=o.y-bh/2,L=12;
+   x.save();x.filter='none';x.globalAlpha=.75*k;x.strokeStyle='#4cc9b0';x.lineWidth=1.5;x.strokeRect(bx,by,bw,bh);
+   x.lineWidth=3;x.beginPath();[[bx,by,1,1],[bx+bw,by,-1,1],[bx,by+bh,1,-1],[bx+bw,by+bh,-1,-1]].forEach(([a,b,sx,sy])=>{x.moveTo(a,b+sy*L);x.lineTo(a,b);x.lineTo(a+sx*L,b)});x.stroke();
+   x.font='600 11px Consolas,monospace';const lab=o.t.n,tw=x.measureText(lab).width+12;x.fillStyle='#4cc9b0';x.fillRect(bx-.75,by-18,tw,17);x.fillStyle='#0a1216';x.fillText(lab,bx+6,by-5);x.restore()}
+ }
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame)})();
+
 scrollTo(0,0);fit();go((parseInt(location.hash.slice(1))||1)-1);
 </script></body></html>
