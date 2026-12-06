@@ -1,50 +1,50 @@
-# Dagdega pitch — what to say (5 minutes)
+# Dagdega pitch — what to say (4 minutes)
 
-Deck: `docs/Dagdega_pitch_deck.html` — **F** fullscreen · **→/←** or click to move · **N** shows these lines under the slide (for rehearsal only) · **B** jumps to the backup slides for jury questions.
+Deck: `docs/Dagdega_pitch_deck.html` — **F** fullscreen · **→/←** or click · **N** shows these lines under the slide (rehearsal only) · **B** backup slides for jury questions · **Home** back to slide 1.
 
-Total ≈ 4 min 55 s. **Koussay:** slides 1–4 and 10. **Youssef:** slides 5–9.
+Total = 4 min 00 s (1 minute of safety inside the 5). **Koussay:** slides 1–4 and 10. **Youssef:** slides 5–9.
 
-Tip: say the numbers slowly; they are the strongest part.
+Tip: say the numbers slowly; if you run late, skip slide 8 (agent) with one sentence.
 
-## 1. Title — Koussay (15 s)
+## 1. Title — Koussay (12 s)
 
-Hi, we are team Dagdega, I'm Koussay, this is Youssef. We built a detector that finds trash on the sea floor, even when the water is green and murky, and it runs live on an iPhone with no internet.
+Hi, we are team Dagdega, I'm Koussay, this is Youssef. We detect trash on the sea floor, even in murky water, live on an iPhone with no internet.
 
-## 2. The problem — Koussay (25 s)
+## 2. The problem — Koussay (22 s)
 
-Under water red light disappears first, so everything turns green. Add turbidity and glare, and trash looks like rocks or animals. Our goal: 7 trash classes, without confusing 5 animal classes, in real time, on board a cheap ROV.
+Under water, red light dies first: after 5 metres only 6% of the red is left. Add turbidity and glare, and trash looks like rocks or animals. Goal: 7 trash classes, 5 animal classes, real time on a cheap ROV.
 
-## 3. Data — Koussay (30 s)
+## 3. Data — Koussay (28 s)
 
-5,323 images, 12 classes. The data was 7.5 times imbalanced; we balanced it with repeat-factor sampling down to 4.7. Zero duplicates between train and test. And we measured the real water colour: mostly green and turbid, almost never blue. That measurement drives our method.
+5,323 images, 12 classes. The data was 7.5 times imbalanced; repeat-factor balancing brings it to 4.7, you can see the rare classes grow. Zero duplicates between train and test. And the real water is green and turbid, almost never blue.
 
-## 4. Our method — Koussay (40 s)
+## 4. Our method — Koussay (33 s)
 
-Two ideas. First, UW-PhysAug: during training we create harder water using the physics of light under water, with the real water colours we measured. It costs nothing on the phone. Second, UW-CC: a tiny 12-parameter layer inside the network that corrects the water colour of each image, like a learned white balance. Youssef, the results.
+Two ideas. UW-PhysAug creates harder water during training with the physics of light, using the water colours we measured: zero cost on the phone. UW-CC is a 12-parameter layer that corrects the water colour of each image inside the network. Youssef.
 
-## 5. Results — Youssef (40 s)
+## 5. Results — Youssef (35 s)
 
-On the test set as filmed, the baseline wins: 58.7 plus or minus 0.3 over 3 seeds, COCO mAP 0.581, recall 0.649. But when the water gets worse, the baseline loses half its accuracy. Ours keeps 91%: plus 15.8 points in turbid water, plus 23.2 in deep dark water. Honest limit: minus 1.3 on clean images, and the harder water is simulated.
+As filmed, the baseline wins: 58.7 over 3 seeds, COCO 0.581, recall 0.649. But when the water gets worse, the baseline keeps only half its accuracy; ours keeps 91%: plus 15.8 in turbid water, plus 23.2 in deep dark water. Honest limit: minus 1.3 on clean images.
 
-## 6. Live demo — Youssef (45 s)
+## 6. Live demo — Youssef (35 s)
 
-Live demo. The phone is in airplane mode, so everything is computed on the phone. We point the camera at test images the model has never seen. You can see the boxes, around 30 FPS and about 11 milliseconds per image.
+Airplane mode: everything runs on the phone. Camera on test images it has never seen: boxes, about 30 FPS, about 11 milliseconds.
 
-## 7. On board — Youssef (35 s)
+## 7. On board — Youssef (30 s)
 
-30 FPS, level one; the target is 10. Every reading between 11 and 11.8 milliseconds, far below 150. After 20 minutes still 30 FPS. About 1.96 watts for the whole phone, 0.065 joules per image, estimated from the battery because we had no wattmeter. 2.5 million parameters, 5.4 MB. INT8 loses 14 points, FP16 only 0.2, so we ship FP16.
+30 FPS, level one. Every reading 11 to 11.8 milliseconds, far under 150. Still 30 FPS after 20 minutes. About 1.96 watts, 0.065 joules per image, a battery estimate. FP16 loses 0.2 points, INT8 loses 14, so we ship FP16.
 
-## 8. Automation — Youssef (20 s)
+## 8. Automation — Youssef (15 s)
 
-An agent plans the experiments and seeds, trains, evaluates, compares with mean, standard deviation and a t-test, and picks the best model on validation only, never on test. Then it exports and writes the report and the Pareto curve. Every run is logged.
+An agent plans, trains, evaluates and compares every run, and picks the model on validation only. Everything is logged and reproducible.
 
-## 9. Simulated mission — Youssef (25 s)
+## 9. Simulated mission — Youssef (18 s)
 
-Bonus: a simulated ROV mission on the real test videos, with water getting worse. It processes 100% of the frames in real time and tracks 226 pieces of trash and 246 animals.
+Bonus: a simulated ROV mission on the real test videos: 100% of frames in real time, 226 trash tracks.
 
-## 10. Conclusion — Koussay (20 s)
+## 10. Conclusion — Koussay (12 s)
 
-To conclude: accurate, robust to murky water, and it fits in a phone, ready for a low-cost ROV. Next steps: real dives in new sites, a wattmeter, and more network families. Thank you, we are happy to take questions.
+Accurate, robust to murky water, fits in a phone. Next: real dives and a wattmeter. Thank you, questions are welcome.
 
 ---
 
