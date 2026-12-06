@@ -9,7 +9,7 @@ Carte embarquée : **iPhone 15** (Apple A16 Bionic, 6 Go RAM, Neural Engine 16 c
 
 ## Résumé (≈ 8 lignes)
 
-Nous détectons 7 types de déchets et 5 classes d'animaux dans des images de ROV très troubles (eau verte, turbide, faible contraste). Notre contribution combine (1) **UW-PhysAug**, une augmentation physique fondée sur le modèle de formation d'image sous-marine et **calibrée sur les couleurs d'eau réellement mesurées dans la base**, et (2) **UW-CC**, une couche apprise de compensation de couleur de l'eau **intégrée au réseau** (12 paramètres, coût nul sur téléphone). Un agent d'expérimentation automatique entraîne, compare et sélectionne les modèles sur la validation, avec 3 seeds et tests statistiques. Modèle final : **[best.json → exp]**, mAP50-95 test **[valeur]** (baseline 0,581), rappel **[valeur]**, **[FPS] FPS** et p95 **[ms] ms** sur iPhone 15, **[J/image] J/image**. Bonus : comparaison multi-architectures [si fait] et **mission ROV simulée**.
+Nous détectons 7 types de déchets et 5 classes d'animaux dans des images de ROV très troubles (eau verte, turbide, faible contraste). Notre contribution combine (1) **UW-PhysAug**, une augmentation physique fondée sur le modèle de formation d'image sous-marine et **calibrée sur les couleurs d'eau réellement mesurées dans la base**, et (2) **UW-CC**, une couche apprise de compensation de couleur de l'eau **intégrée au réseau** (12 paramètres, coût nul sur téléphone). Un agent d'expérimentation automatique entraîne, compare et sélectionne les modèles sur la validation, avec 3 seeds et tests statistiques. Sur le test tel quel, la baseline reste la meilleure (mAP50-95 **58,72 ± 0,27** sur 3 seeds ; COCO officiel 0,581) ; notre méthode complète coûte 1,3 point mais, **quand l'eau se dégrade, elle conserve 91 % de sa précision contre 49,5 % pour la baseline (+23,2 points en eau profonde/sombre, +15,8 en eau turbide)**. Sur iPhone 15 : **[FPS] FPS**, p95 **[ms] ms**, **[J/image] J/image**. Bonus : comparaison multi-architectures [si fait] et **mission ROV simulée**.
 
 ---
 
@@ -48,27 +48,36 @@ avec carte de distance d variable (gradient vertical + champ lisse), coefficient
 
 | Configuration | mAP50-95 | Δ vs baseline | Rappel | p-value (Welch) |
 |---|---|---|---|---|
-| Baseline (équilibrage + aug. classique) | [..] ± [..] | — | [..] | — |
-| + UW-CC | [..] | [..] | [..] | |
-| + UW-PhysAug + UW-CC | [..] ± [..] | [..] | [..] | [..] |
-| + UW-PhysAug seul [si fait] | [..] | [..] | [..] | |
+| Baseline (équilibrage + aug. classique), 3 seeds | 58,72 ± 0,27 | — | 78,35 ± 1,20 | — |
+| + UW-CC (couche couleur apprise) | 58,44 | −0,28 | 74,51 | |
+| + UW-PhysAug seul | 56,31 | −2,41 | 73,76 | |
+| + UW-PhysAug + UW-CC (méthode complète) | 56,99 | −1,73 | 74,36 | |
 
-- **Seeds** : 3 entraînements (seeds 0, 1, 2) pour la baseline et le meilleur modèle → `results/summary.csv`, `all_runs.csv`.
+- **Seeds** : la baseline étant choisie sur la validation, elle a 3 entraînements (seeds 0, 1, 2) : 58,72 ± 0,27 → `results/summary.csv`, `all_runs.csv`. L'entraînement est déterministe (deux lancements identiques donnent exactement les mêmes courbes).
 - **Pas de dégradation par classe** : `results/per_class.md` (Δ par classe ; commenter toute classe en baisse).
-- **Robustesse** (`results/rov/robustness.md`) : mAP sur tout le test sous eau « telle que filmée », « turbide » et « profonde/sombre » → pourcentage de performance conservé.
-- **Interprétation honnête** : [si le gain est < +5 points : les images de la base sont déjà très dégradées ; l'augmentation apporte surtout de la robustesse aux conditions plus dures (voir robustesse) plutôt qu'un gain sur le test « tel que filmé ».]
+- **Robustesse quand l'eau se dégrade** (`results/robustness_models.md`) — mêmes images de test dégradées (seedées) pour tous les modèles, COCO officiel, mAP50-95 en points :
+
+| Modèle | Telle que filmée | Turbide | Profonde/sombre | % conservé (profonde) |
+|---|---|---|---|---|
+| Baseline | 58,65 | 39,85 | 29,02 | 49,5 % |
+| + UW-CC | 58,51 | 41,59 (+1,7) | 31,95 (+2,9) | 54,6 % |
+| + UW-PhysAug | 56,86 | 55,00 (+15,2) | 51,53 (+22,5) | 90,6 % |
+| **+ UW-PhysAug + UW-CC** | 57,33 | **55,66 (+15,8)** | **52,25 (+23,2)** | **91,1 %** |
+
+- **Interprétation honnête** : les images de la base sont déjà très troubles (eau verte/turbide) ; sur ce test, l'augmentation coûte 1 à 2 points (compromis spécialisation/robustesse). Dès que les conditions sortent de celles de la base (site plus turbide, plus profond, moins de lumière — situation réelle d'un ROV), la baseline perd la moitié de sa précision alors que notre méthode en garde 91 %. UW-CC seul est neutre sur le test (−0,3) et améliore légèrement la robustesse (+2,9) ; combiné à UW-PhysAug il donne le meilleur résultat. Limite : les conditions dégradées sont simulées avec notre propre modèle physique (biais favorable possible) ; une validation sur un autre site réel (ex. BePLi v2) est la prochaine étape.
+- **Choix du modèle livré** : la règle fixée à l'avance (meilleur modèle sur la validation) désigne la baseline pour les prédictions officielles ; [préciser le modèle déployé sur l'iPhone : baseline, ou phys_uwcc pour la robustesse].
 
 ### Positionnement par rapport à l'état de l'art
 Restauration/amélioration d'image (UDCP, Sea-thru, réseaux de type WaterNet/FUnIE-GAN) : coûteuse et non optimisée pour la détection. Augmentations génériques (HSV, flou) : sans physique de l'eau. Notre approche : physique **calibrée sur la base** + correction **dans** le détecteur, entraînée de bout en bout, sans coût embarqué.
 
 ## P4 — Résultats sur le jeu de test (10 pts)
 
-Prédictions COCO JSON (`Dagdega_predictions.json`, identifiants officiels de l'export COCO Roboflow) : **mAP50-95 = [..]**, mAP50 = [..], rappel (AR@100) = [..] (outil officiel pycocotools). Par taille : petits [..], moyens [..], grands [..] (baseline : 0,140 / 0,398 / 0,680). Soumission 1 (baseline) : 0,581.
+Prédictions COCO JSON (`Dagdega_predictions.json`, modèle baseline choisi sur la validation, identifiants officiels de l'export COCO Roboflow) : **mAP50-95 = 0,581**, mAP50 = 0,839, rappel (AR@100) = 0,649 (outil officiel pycocotools). Par taille : petits 0,140, moyens 0,398, grands 0,680 → les petits objets sont la principale marge de progrès. Précision 0,877 / rappel 0,781 (évaluation Ultralytics, seuil optimal).
 
 ## P5 — Embarqué et énergie (30 pts)
 
-- **Export** : `.pt`, ONNX FP32, ONNX INT8 (`models/`), Core ML FP16 via Ultralytics Platform. Perte de précision après quantification : `results/quantization.md`.
-- **Complexité** : [params] M paramètres, [GFLOPs] GFLOPs, [MACs] G MACs à 640 (`results/export.json`).
+- **Export** : `.pt`, ONNX FP32 (9,86 Mo), ONNX INT8 (3,04 Mo) (`models/`), Core ML FP16 via Ultralytics Platform. Précision test après quantification (`results/quantization.md`) : FP32 58,55 → **FP16 58,33 (−0,2 point)** → ONNX FP32 58,55 (−0,02) → **INT8 44,32 (−14,2 points)**. Conclusion : on déploie en **FP16** (Neural Engine), l'INT8 post-entraînement est trop destructeur pour ce modèle nano (une quantification avec entraînement serait nécessaire).
+- **Complexité** : 2,54 M paramètres, 6,06 GFLOPs, 3,03 G MACs à 640 (`results/export.json`).
 - **Mesures sur iPhone 15** (entrée 640×640, même protocole pour chaque modèle, en présence du jury) : `results/phone/phone_summary.csv`
 
 | Modèle | FPS (médiane) | p50 (ms) | p95 (ms) | Puissance (W) | J/image | FPS/W | Chute FPS (throttling) |
@@ -90,7 +99,7 @@ Seeds 0/1/2, `deterministic=True` (deux lancements identiques donnent exactement
 
 ## Bonus
 
-- **Mission ROV simulée (+10)** (`scripts/10_rov_mission.py`, `results/rov/`) : le modèle « embarqué » parcourt les **vraies séquences vidéo de test** dans l'ordre (une ligne de prospection par vidéo, trajectoire en lacets), avec des conditions qui se dégradent au cours de la plongée (6 → 24 m : telle que filmée → turbide → profonde/sombre, via UW-PhysAug) ; calcul embarqué simulé en temps réel (caméra 25 FPS, latence = latence mesurée sur iPhone, images perdues si le modèle est occupé) ; suivi IoU → objets uniques trouvés et carte (`mission_map.png`), vidéo annotée (`mission_video.mp4`), taux de détection par phase. Résultats : [objets trouvés, % d'images traitées, taux de détection par phase].
+- **Mission ROV simulée (+10)** (`scripts/10_rov_mission.py`, `results/rov/`) : le modèle « embarqué » parcourt les **vraies séquences vidéo de test** dans l'ordre (une ligne de prospection par vidéo, trajectoire en lacets), avec des conditions qui se dégradent au cours de la plongée (6 → 24 m : telle que filmée → turbide → profonde/sombre, via UW-PhysAug) ; calcul embarqué simulé en temps réel (caméra 25 FPS, latence = latence mesurée sur iPhone, images perdues si le modèle est occupé) ; suivi IoU → objets uniques trouvés et carte (`mission_map.png`), vidéo annotée (`mission_video.mp4`), taux de détection par phase. Résultats (baseline embarquée, 30 ms/image) : 100 % des images traitées en temps réel, **226 déchets** et 246 animaux uniques trouvés (verre 45, pneus 43, cordes 38, plastique 34, canettes 28, sacs 21, filets 17) ; taux de détection des objets réels : 94,7 % en eau telle que filmée, 45,8 % en eau turbide, 44,8 % en eau profonde/sombre → illustre concrètement l'intérêt de la robustesse (P3) pour un ROV réel.
 - **Comparatif multi-architectures (+5)** : [si fait : `results/families.md`].
 
 ## Limites et perspectives
