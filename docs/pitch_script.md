@@ -2,7 +2,7 @@
 
 Deck: `docs/Dagdega_pitch_deck.html` — **F** fullscreen · **→/←** or click · **N** shows these lines under the slide (rehearsal only) · **B** backup slides for jury questions · **Home** back to slide 1.
 
-Total = 4 min 00 s (1 minute of safety inside the 5). **Koussay:** slides 1–4 and 10. **Youssef:** slides 5–9.
+Total = 4 min 00 s (1 minute of safety inside the 5). **Koussay:** slides 1–4, 10 and 11. **Youssef:** slides 5–9.
 
 Tip: say the numbers slowly; if you run late, skip slide 8 (agent) with one sentence.
 
@@ -18,19 +18,19 @@ Under water, red light dies first: after 5 metres only 6% of the red is left. Ad
 
 5,323 images, 12 classes. The data was 7.5 times imbalanced; repeat-factor balancing brings it to 4.7, you can see the rare classes grow. Zero duplicates between train and test. And the real water is green and turbid, almost never blue.
 
-## 4. Our method — Koussay (33 s)
+## 4. Our method — Koussay (30 s)
 
 Two ideas. UW-PhysAug creates harder water during training with the physics of light, using the water colours we measured: zero cost on the phone. UW-CC is a 12-parameter layer that corrects the water colour of each image inside the network. Youssef.
 
-## 5. Results — Youssef (35 s)
+## 5. Results — Youssef (32 s)
 
 As filmed, the baseline wins: 58.7 over 3 seeds, COCO 0.581, recall 0.649. But when the water gets worse, the baseline keeps only half its accuracy; ours keeps 91%: plus 15.8 in turbid water, plus 23.2 in deep dark water. Honest limit: minus 1.3 on clean images.
 
-## 6. Live demo — Youssef (35 s)
+## 6. Live demo — Youssef (30 s)
 
 Airplane mode: everything runs on the phone. Camera on test images it has never seen: boxes, about 30 FPS, about 11 milliseconds.
 
-## 7. On board — Youssef (30 s)
+## 7. On board — Youssef (26 s)
 
 30 FPS, level one. Every reading 11 to 11.8 milliseconds, far under 150. Still 30 FPS after 20 minutes. About 1.96 watts, 0.065 joules per image, a battery estimate. FP16 loses 0.2 points, INT8 loses 14, so we ship FP16.
 
@@ -42,7 +42,11 @@ An agent plans, trains, evaluates and compares every run, and picks the model on
 
 Bonus: a simulated ROV mission on the real test videos: 100% of frames in real time, 226 trash tracks.
 
-## 10. Conclusion — Koussay (12 s)
+## 10. Scalability — Koussay (15 s)
+
+It scales. The same small model is exported for iPhone and for ONNX boards like Raspberry Pi or Jetson. For a new site, the agent retrains automatically. It works offline, so a whole fleet of cheap ROVs can map trash for clean-up divers.
+
+## 11. Conclusion — Koussay (12 s)
 
 Accurate, robust to murky water, fits in a phone. Next: real dives and a wattmeter. Thank you, questions are welcome.
 
@@ -103,6 +107,13 @@ Accurate, robust to murky water, fits in a phone. Next: real dives and a wattmet
 ## ROV mission (bonus) — Youssef
 - **How was it simulated?** We rebuilt the original videos from the image names (29 sequences, 532 frames), 25 FPS camera, three phases: normal, turbid, deep and dark. We assumed 30 ms latency, which is slower than the 11 ms measured on the phone, so it is conservative. 100% of frames processed.
 - **226 tracks means 226 objects?** No, 226 tracks from the IoU tracker; one object can produce more than one track. That is why we say tracks.
+
+## Scalability — Koussay
+- **Does it scale to other robots or boards?** The same 5.4 MB model is exported to Core ML (iPhone) and ONNX, which runs on Raspberry Pi, Jetson and Android. Honest: today we measured only the iPhone; ONNX runs on our PC.
+- **And to a new sea / new site?** The agent retrains and re-selects automatically on new dives (about one hour per run on a laptop GPU). UW-PhysAug already prepares the model for harder water before we have that data.
+- **And to many ROVs?** It runs offline, no cloud and no internet, so each ROV is independent. Each one logs detections and positions, like our mission map, which gives clean-up divers a map of where the trash is.
+- **Cost?** A phone instead of a dedicated GPU board; one phone per ROV.
+- **What would you need to deploy for real?** Real dives on new sites for validation, a waterproof phone housing, and a wattmeter measurement.
 
 ## Reproducibility (P7)
 - **Can I reproduce it?** Yes: all code on GitHub and in the zip, requirements.txt with versions, args.yaml per training, fixed seeds, and one script (09_package.py) rebuilds predictions, exports and the zip.
