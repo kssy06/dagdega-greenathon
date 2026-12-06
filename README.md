@@ -31,6 +31,7 @@ scripts/06_predict_coco.py     P4  <TEAM>_predictions.json (COCO)
 scripts/07_export.py           P5  ONNX / INT8 / CoreML + accuracy kept after quantization + params/FLOPs
 scripts/08_phone_metrics.py    P5  iPhone numbers -> p50/p95, FPS level, W, J/image, FPS/W, throttling (wattmeter OR battery method)
 scripts/09_package.py              ONE command at the end: report + final predictions + exports + ROV mission + deliverables zip
+scripts/11_robustness.py       P3  every model evaluated in harder water (turbid, deep/dark): robustness table
 scripts/10_rov_mission.py      BONUS simulated ROV mission on the real test videos (map, video, robustness per water condition)
 docs/report_template.md            report template (French, follows the grid P1..P7)
 docs/pitch.md                      5-minute pitch outline + likely jury questions

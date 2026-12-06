@@ -58,6 +58,7 @@ def main():
     ap.add_argument("--device", default="0")
     ap.add_argument("--skip-rov", action="store_true")
     ap.add_argument("--skip-export", action="store_true")
+    ap.add_argument("--skip-robustness", action="store_true")
     a = ap.parse_args()
     status = {}
 
@@ -80,6 +81,9 @@ def main():
     if not a.skip_rov:
         status["rov"] = step("4/5 simulated ROV mission (bonus)",
                              [S / "10_rov_mission.py", "--weights", weights, "--device", a.device])
+    if not a.skip_robustness:
+        status["robustness"] = step("robustness of every model in harder water (P3)",
+                                    [S / "11_robustness.py", "--device", a.device])
     if (C.RESULTS_DIR / "phone").exists() and any((C.RESULTS_DIR / "phone").glob("*.csv")):
         status["phone"] = step("phone metrics", [S / "08_phone_metrics.py"])
 
