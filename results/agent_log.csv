@@ -1,0 +1,7 @@
+time,run,exp,seed,device,extra,status,minutes
+2026-12-05T20:44:40,baseline_s0,baseline,0,0,,ok,48.4
+2026-12-05T23:30:31,phys_uwcc_s0,phys_uwcc,0,0,,ok,76.7
+2026-12-06T00:18:10,uwcc_s0,uwcc,0,0,,ok,47.5
+2026-12-06T01:03:42,baseline_s1,baseline,1,0,,ok,45.5
+2026-12-06T01:49:09,baseline_s2,baseline,2,0,,ok,45.4
+2026-12-06T03:05:08,phys_full_s0,phys_full,0,0,,ok,76.0

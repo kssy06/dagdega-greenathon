@@ -1,0 +1,78 @@
+{
+  "run": "phys_full_s0",
+  "exp": "phys_full",
+  "seed": 0,
+  "model": "yolo26n.pt",
+  "data": "bal_physics",
+  "uwcc": false,
+  "online_physaug_p": 0.5,
+  "epochs": 40,
+  "epochs_done": 40,
+  "imgsz": 640,
+  "batch": 16,
+  "patience": 20,
+  "fraction": 1.0,
+  "train_minutes": 75.0,
+  "params": 2539232,
+  "gflops": 6.06,
+  "weights": "C:\\Users\\kouss\\Desktop\\dagdega-greenathon\\runs_train\\phys_full_s0\\weights\\best.pt",
+  "weights_mb": 5.44,
+  "val": {
+    "map50_95": 0.5951,
+    "map50": 0.854,
+    "precision": 0.8866,
+    "recall": 0.7932,
+    "per_class_map50_95": {
+      "animal_etc": 0.6736,
+      "animal_fish": 0.3156,
+      "animal_shells": 0.4564,
+      "animal_sponge": 0.5806,
+      "animal_urchin": 0.4694,
+      "bag_plastic": 0.7802,
+      "bottle_glass": 0.5533,
+      "bottle_plastic": 0.6026,
+      "can_metal": 0.5674,
+      "net_plastic": 0.7218,
+      "rope_fiber": 0.6013,
+      "tire_rubber": 0.8185
+    },
+    "speed_ms": {
+      "preprocess": 0.639,
+      "inference": 1.755,
+      "loss": 0.001,
+      "postprocess": 1.095
+    }
+  },
+  "test": {
+    "map50_95": 0.5631,
+    "map50": 0.8132,
+    "precision": 0.8573,
+    "recall": 0.7376,
+    "per_class_map50_95": {
+      "animal_etc": 0.5959,
+      "animal_fish": 0.1874,
+      "animal_shells": 0.3573,
+      "animal_sponge": 0.6914,
+      "animal_urchin": 0.495,
+      "bag_plastic": 0.7675,
+      "bottle_glass": 0.4856,
+      "bottle_plastic": 0.6221,
+      "can_metal": 0.4918,
+      "net_plastic": 0.6562,
+      "rope_fiber": 0.5958,
+      "tire_rubber": 0.8114
+    },
+    "speed_ms": {
+      "preprocess": 0.639,
+      "inference": 2.134,
+      "loss": 0.0,
+      "postprocess": 1.089
+    }
+  },
+  "versions": {
+    "python": "3.12.10",
+    "ultralytics": "8.4.227",
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU"
+  }
+}

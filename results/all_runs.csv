@@ -1,0 +1,7 @@
+run,exp,seed,model,data,online_p,fraction,tuning,epochs_done,test_map50_95,test_map50,test_recall,test_precision,val_map50_95,params_M,gflops,gpu_infer_ms,train_min,gpu
+baseline_s0,baseline,0,yolo26n.pt,bal_standard,0.0,1.0,False,40,0.5886,0.8323,0.7811,0.8775,0.6162,2.539232,6.06,2.104,47.4,NVIDIA GeForce RTX 4060 Laptop GPU
+baseline_s1,baseline,1,yolo26n.pt,bal_standard,0.0,1.0,False,40,0.589,0.8405,0.7965,0.8558,0.6097,2.539232,6.06,2.158,44.6,NVIDIA GeForce RTX 4060 Laptop GPU
+baseline_s2,baseline,2,yolo26n.pt,bal_standard,0.0,1.0,False,40,0.5841,0.8318,0.7729,0.8774,0.6125,2.539232,6.06,1.969,44.5,NVIDIA GeForce RTX 4060 Laptop GPU
+phys_full_s0,phys_full,0,yolo26n.pt,bal_physics,0.5,1.0,False,40,0.5631,0.8132,0.7376,0.8573,0.5951,2.539232,6.06,2.134,75.0,NVIDIA GeForce RTX 4060 Laptop GPU
+phys_uwcc_s0,phys_uwcc,0,yolo26n.pt,bal_physics,0.5,1.0,False,40,0.5699,0.8115,0.7436,0.8905,0.5976,2.539244,6.06,2.016,75.6,NVIDIA GeForce RTX 4060 Laptop GPU
+uwcc_s0,uwcc,0,yolo26n.pt,bal_standard,0.0,1.0,False,40,0.5844,0.8222,0.7451,0.8787,0.6128,2.539244,6.06,2.043,46.5,NVIDIA GeForce RTX 4060 Laptop GPU

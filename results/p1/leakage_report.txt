@@ -1,0 +1,9 @@
+train <-> valid: 0 shared source photos (by Roboflow name), 0 byte-identical images
+train <-> test: 0 shared source photos (by Roboflow name), 0 byte-identical images
+valid <-> test: 0 shared source photos (by Roboflow name), 0 byte-identical images
+OK: no leakage from train into valid/test.
+
+Background images:
+train: 620/3726 background images (16.6%)
+valid: 192/1065 background images (18.0%)
+test: 101/532 background images (19.0%)

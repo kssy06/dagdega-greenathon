@@ -1,0 +1,5 @@
+model,as_filmed_mAP50_95,as_filmed_recall,turbid_mAP50_95,turbid_recall,deep_murky_dark_mAP50_95,deep_murky_dark_recall,turbid_kept_%,deep_murky_dark_kept_%,as_filmed_delta_vs_baseline,turbid_delta_vs_baseline,deep_murky_dark_delta_vs_baseline
+baseline,58.65,65.69,39.85,48.81,29.02,37.34,67.9,49.5,0.0,0.0,0.0
+uwcc,58.51,65.77,41.59,50.49,31.95,39.71,71.1,54.6,-0.14,1.74,2.93
+phys_full,56.86,64.8,55.0,62.97,51.53,60.01,96.7,90.6,-1.79,15.15,22.51
+phys_uwcc,57.33,64.86,55.66,62.8,52.25,60.57,97.1,91.1,-1.32,15.81,23.23

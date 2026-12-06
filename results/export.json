@@ -1,0 +1,27 @@
+{
+  "source_weights": "C:\\Users\\kouss\\Desktop\\dagdega-greenathon\\runs_train\\baseline_s0\\weights\\best.pt",
+  "exports": {
+    "pt": {
+      "path": "C:\\Users\\kouss\\Desktop\\dagdega-greenathon\\export\\model_fp32.pt",
+      "mb": 5.44
+    },
+    "onnx_fp32": {
+      "path": "C:\\Users\\kouss\\Desktop\\dagdega-greenathon\\export\\model_fp32.onnx",
+      "mb": 9.86
+    },
+    "onnx_int8": {
+      "path": "C:\\Users\\kouss\\Desktop\\dagdega-greenathon\\export\\model_int8_int8.onnx",
+      "mb": 3.04
+    }
+  },
+  "test_map50_95": {
+    "pt_fp32": 0.5853,
+    "pt_fp16": 0.5833,
+    "onnx_fp32": 0.5855,
+    "onnx_int8": 0.4432
+  },
+  "errors": {},
+  "params": 2539232,
+  "gflops_640": 6.06,
+  "macs_G_640": 3.03
+}
