@@ -20,28 +20,28 @@ Our method has two ideas, both from underwater physics. One: during training, we
 
 ## 5. Results (Youssef)
 
-Thanks Koussay. On normal test images, the standard model is slightly better: 58.7 accuracy, averaged over 3 trainings. But when the water gets worse, the standard model keeps only half of its accuracy. Ours keeps 91%. That's plus 16 points in murky water and plus 23 in deep, dark water. To be honest: we lose 1.3 points on clean images. Real sea water is rarely clean.
+Thanks Koussay. On normal test images, the standard model is slightly better: 58.7 accuracy, averaged over 3 trainings. Then we made the same test images look worse with physics: simulated murky water and simulated deep, dark water. There, the standard model keeps only half of its accuracy. Ours keeps 91%. That's plus 16 points in simulated murky water and plus 23 in simulated deep, dark water. To be honest: we lose 1.3 points on clean images.
 
 ## 6. Live demo (Youssef)
 
-Now the live demo. This is our iPhone 15 in airplane mode, filmed today. These are test images the model never saw. The boxes appear live: about 30 images per second, about 11 milliseconds per image. You can try it yourself: click a picture, zoom in, and point our phone at it.
+Now the live demo. This is our iPhone 15 in airplane mode with Wi-Fi off, filmed today. These are test images the model never saw. The boxes appear live: the app shows about 30 images per second and about 11 milliseconds per image. You can try it yourself: click a picture, zoom in, and point our phone at it.
 
 ## 7. On the phone (Youssef)
 
-On the phone it is fast, stable and light. 30 images per second, the top level of the scale. Every reading between 11 and 12 milliseconds, far under the 150 limit. Still 30 per second after 20 minutes, no overheating. About 2 watts for the whole phone, estimated from the battery. The model is only 5.4 megabytes. Half precision costs 0.2 points; 8-bit costs 14, so we use half precision.
+On the phone it is fast and stable. The app shows 30 images per second, the top level of the scale. Displayed processing times were around 11 to 12 milliseconds; we did not measure the 95th percentile. The displayed FPS stayed at 30 after 20 minutes. Power is about 2 watts for the whole phone, a rough estimate from the battery. The model is only 5.4 megabytes. Half precision costs 0.2 points; 8-bit costs 14, so we use half precision.
 
 ## 8. Automation (Youssef)
 
-We also built an AI agent that runs every experiment for us: it plans, trains, tests and compares each model, and picks the best one without ever looking at the test set. Everything is saved and can be repeated.
+We also built an AI agent that runs every experiment for us: it plans, trains, tests and compares each model. Model selection uses validation results; the test set is only evaluated for the final report. Everything is saved and can be repeated.
 
 ## 9. Robot mission (Youssef)
 
-Bonus: we simulated a real robot mission on the test videos. The phone kept up with 100% of the frames in real time, and followed 226 pieces of trash. Koussay.
+Bonus: we simulated a robot mission on the real test videos. The ROV simulation processed every frame under an assumed 30 milliseconds per image, and followed 226 pieces of trash. Koussay.
 
 ## 10. Scale (Koussay)
 
-And it can scale. The same small model also runs on Android, Raspberry Pi or Jetson. For a new place, the agent retrains it automatically. It works offline, so a fleet of cheap robots can map the trash and tell divers where to clean.
+And it can scale. The same small model is also exported to ONNX, a format for Android, Raspberry Pi or Jetson; so far we measured it only on the iPhone. For a new place, the agent can retrain it with the same pipeline. It works offline, so a fleet of cheap robots could map the trash and tell divers where to clean.
 
 ## 11. Conclusion (Koussay)
 
-To sum up: accurate, robust to murky water, and it fits in a phone, ready to ride on a cheap underwater robot. Next: real dives, a real power meter, and bigger models. Thank you.
+To sum up: accurate, much more robust in simulated murky water, and it fits in a phone, ready to ride on a cheap underwater robot. Next: real dives, a real power meter, and bigger models. Thank you.
